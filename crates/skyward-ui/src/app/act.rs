@@ -96,7 +96,7 @@ impl App {
                 }
                 self.refresh();
             }
-            Action::Confirm(_) => self.say(l.pick(["请按住圆形按钮向右滑动", "請按住圓形按鈕向右滑動", "Hold the round button and slide it right"]), now),
+            Action::Confirm(_) => self.say(l.pick("Hold the round button and slide it right"), now),
             Action::Slider(_) | Action::Pattern => {}
             Action::Sideload => match self.state.install {
                 Install::Idle | Install::Finished { .. } => {
@@ -157,9 +157,9 @@ impl App {
                 let (path, folder) = (std::path::Path::new(&clip.path), std::path::Path::new(&self.state.files.path));
                 let name = path.file_name().map_or_else(|| clip.path.clone(), |n| n.to_string_lossy().into_owned());
                 if folder.starts_with(path) {
-                    self.say(&tr!(l, "无法将\"{name}\"放入其自身中", "無法將「{name}」放入其本身中", "“{name}” can't go inside itself"), now);
+                    self.say(&tr!(l, "“{name}” can't go inside itself"), now);
                 } else if clip.op == FileOp::Move && path.parent() == Some(folder) {
-                    self.say(&tr!(l, "\"{name}\"已在该文件夹中", "「{name}」已在這個資料夾中", "“{name}” is already in this folder"), now);
+                    self.say(&tr!(l, "“{name}” is already in this folder"), now);
                 } else {
                     return vec![Effect::Paste { op: clip.op, path: clip.path, into: self.state.files.path.clone(), clash: None }];
                 }
@@ -288,7 +288,7 @@ impl App {
             Action::ExportLogs => {
                 let ([recovery, kernel], storage) = (self.state.logs, self.state.logs_to == 1);
                 if !recovery && !kernel {
-                    self.say(l.pick(["请选择要导出的日志", "請選擇要匯出的記錄", "Choose the logs to export"]), now);
+                    self.say(l.pick("Choose the logs to export"), now);
                 } else if storage && !self.state.data.storage_open() {
                     self.say(l.pick(DECRYPT_FIRST), now);
                 } else {
@@ -396,9 +396,9 @@ impl App {
                     return self.act(Action::OpenJoined, now);
                 }
                 match network.security {
-                    Security::Wep => self.say(l.pick(["暂不支持 WEP 加密的网络", "尚不支援 WEP 加密的網路", "WEP networks aren't supported"]), now),
+                    Security::Wep => self.say(l.pick("WEP networks aren't supported"), now),
                     Security::Enterprise => {
-                        self.say(l.pick(["暂不支持需要账号登录的网络", "尚不支援需要帳號登入的網路", "Networks that need an account sign-in aren't supported"]), now)
+                        self.say(l.pick("Networks that need an account sign-in aren't supported"), now)
                     }
                     s if s.password() => self.ask_password(network),
                     _ => {
@@ -632,7 +632,7 @@ impl App {
                         return self.act(Action::Open(first.screen), now);
                     }
                 }
-                Screen::Decrypt if self.state.code.is_empty() => self.say(l.pick(["请输入锁屏密码", "請輸入螢幕鎖定密碼", "Enter the screen lock"]), now),
+                Screen::Decrypt if self.state.code.is_empty() => self.say(l.pick("Enter the screen lock"), now),
                 Screen::Decrypt => {
                     let code = std::mem::take(&mut self.state.code);
                     return self.unlock(code);
@@ -644,9 +644,9 @@ impl App {
                     let current = &self.state.file.as_ref().expect("the file page shows an entry").name;
                     let taken = self.state.files.entries.as_ref().is_ok_and(|entries| entries.iter().any(|e| e.name == name));
                     match name.as_str() {
-                        "" => self.say(l.pick(["请输入名称", "請輸入名稱", "Enter a name"]), now),
-                        "." | ".." => self.say(l.pick(["名称不能为\".\"或\"..\"", "名稱不能是「.」或「..」", "A name can't be “.” or “..”"]), now),
-                        _ if name.contains('/') => self.say(l.pick(["名称不能包含\"/\"", "名稱不能包含「/」", "A name can't hold “/”"]), now),
+                        "" => self.say(l.pick("Enter a name"), now),
+                        "." | ".." => self.say(l.pick("A name can't be “.” or “..”"), now),
+                        _ if name.contains('/') => self.say(l.pick("A name can't hold “/”"), now),
                         _ if name == *current => return self.back(now),
                         _ if taken => self.say_taken(now),
                         _ => return vec![Effect::Rename { path: self.entry_path(), name }],
@@ -672,10 +672,10 @@ impl App {
                 Screen::WlanAdd => {
                     let a = self.state.adding.as_mut().expect("the page adds a network");
                     let (field, why) = match a.name.len() {
-                        0 => (Field::Name, Some(l.pick(["请输入网络名称", "請輸入網路名稱", "Enter the network's name"]).to_string())),
+                        0 => (Field::Name, Some(l.pick("Enter the network's name").to_string())),
                         n if n > SSID_MAX => (
                             Field::Name,
-                            Some(tr!(l, "网络名称不能超过 {SSID_MAX} 个字符", "網路名稱不能超過 {SSID_MAX} 個字元", "A network's name can't be over {SSID_MAX} characters")),
+                            Some(tr!(l, "A network's name can't be over {SSID_MAX} characters")),
                         ),
                         _ if a.security.password() => (Field::Password, refused(l, a.security, &self.state.password).map(str::to_string)),
                         _ => (Field::Name, None),
@@ -722,7 +722,7 @@ impl App {
             Confirm::Wipe => {
                 let chosen: Vec<Wipe> = WIPES.iter().zip(self.state.wipe).filter(|(_, on)| *on).map(|(&w, _)| w).collect();
                 match chosen.is_empty() {
-                    true => self.say(l.pick(["请选择要清除的内容", "請選擇要清除的內容", "Choose what to wipe"]), now),
+                    true => self.say(l.pick("Choose what to wipe"), now),
                     false => fx.push(Effect::Wipe(chosen)),
                 }
             }
@@ -743,9 +743,9 @@ impl App {
             Confirm::Backup => {
                 let s = &self.state;
                 let refused = if !s.backup.contains(&true) {
-                    Some(["请选择要备份的内容", "請選擇要備份的內容", "Choose what to back up"])
+                    Some("Choose what to back up")
                 } else if s.backup[2] && s.data != Data::Open {
-                    Some(["备份 data 分区需先完成「解密」", "備份 data 分割區需先完成「解密」", "Decrypt before backing up the data partition"])
+                    Some("Decrypt before backing up the data partition")
                 } else if s.place_open(s.backup_to) {
                     None
                 } else {
@@ -766,9 +766,9 @@ impl App {
                 let (entry, parts) = self.state.restore.as_ref().expect("the restore page shows a backup");
                 let restore = Effect::Restore { place: entry.place, name: entry.name.clone(), parts: *parts };
                 if !parts.contains(&true) {
-                    self.say(l.pick(["请选择要恢复的内容", "請選擇要還原的內容", "Choose what to restore"]), now);
+                    self.say(l.pick("Choose what to restore"), now);
                 } else if parts[2] && self.state.data != Data::Open {
-                    self.say(l.pick(["恢复 data 分区需先完成「解密」", "還原 data 分割區需先完成「解密」", "Decrypt before restoring the data partition"]), now);
+                    self.say(l.pick("Decrypt before restoring the data partition"), now);
                 } else {
                     fx.push(restore);
                 }
@@ -781,10 +781,10 @@ impl App {
                 (Some(Ok(slots)), Some(pick)) if pick != slots.active => fx.push(Effect::SetSlot(pick)),
                 (Some(Ok(slots)), _) => {
                     let slot = slots.active.letter();
-                    let said = tr!(l, "下次已从槽位 {slot} 启动", "下次已從槽位 {slot} 啟動", "Slot {slot} already starts next");
+                    let said = tr!(l, "Slot {slot} already starts next");
                     self.say(&said, now);
                 }
-                _ => self.say(l.pick(["无法读取启动槽位", "無法讀取啟動槽位", "Couldn't read the boot slots"]), now),
+                _ => self.say(l.pick("Couldn't read the boot slots"), now),
             },
             Confirm::FactoryReset => fx.push(Effect::FactoryReset),
             Confirm::Merge => {
@@ -800,10 +800,10 @@ impl App {
             Confirm::UmountData => match self.state.data {
                 Data::Open => fx.extend(self.umount_data()),
                 Data::Locked { .. } => self.say(
-                    l.pick(["请先完成解锁，再卸载 data 分区", "請先完成解鎖，再卸載 data 分割區", "Finish unlocking, then unmount data"]),
+                    l.pick("Finish unlocking, then unmount data"),
                     now,
                 ),
-                Data::Umounting => self.say(l.pick(["data 分区正在卸载", "data 分割區正在卸載", "The data partition is being unmounted"]), now),
+                Data::Umounting => self.say(l.pick("The data partition is being unmounted"), now),
                 Data::Opening => self.say(l.pick(DATA_OPENING), now),
                 Data::Erased => self.say(l.pick(DATA_ERASED), now),
                 Data::Closed | Data::Failed(_) => self.say(l.pick(DECRYPT_FIRST), now),
@@ -811,10 +811,10 @@ impl App {
             Confirm::Relabel => match self.state.data {
                 Data::Open | Data::Locked { .. } => fx.push(Effect::Relabel),
                 Data::Opening => self.say(l.pick(DATA_OPENING), now),
-                Data::Umounting => self.say(l.pick(["data 分区正在卸载", "data 分割區正在卸載", "The data partition is being unmounted"]), now),
+                Data::Umounting => self.say(l.pick("The data partition is being unmounted"), now),
                 Data::Erased => self.say(l.pick(DATA_ERASED), now),
                 Data::Closed | Data::Failed(_) => {
-                    self.say(l.pick(["请先在「解密」中打开 data 分区", "請先在「解密」中開啟 data 分割區", "Open the data partition in Decrypt first"]), now)
+                    self.say(l.pick("Open the data partition in Decrypt first"), now)
                 }
             },
             // The data partition is reached through its own key whether or
@@ -871,18 +871,18 @@ mod tests {
     use crate::app::testing::*;
 
     #[test]
-    fn search_finds_by_pinyin_typed_on_its_own_keyboard() {
+    fn search_finds_by_what_is_typed_on_its_own_keyboard() {
         let (f, i) = (fonts(), info());
         let mut app = opened(Screen::Search, &f, &i);
-        type_text(&mut app, &f, &i, "bf");
-        assert_eq!(app.state.search, "bf");
+        type_text(&mut app, &f, &i, "backu");
+        assert_eq!(app.state.search, "backu");
         let opens: Vec<Action> = app.frame(&f, &i).hits.iter().map(|h| h.action).filter(|a| matches!(a, Action::Open(_))).collect();
         assert_eq!(opens, [Action::Open(Screen::Backup)]);
         tap(&mut app, &f, &i, Action::Type(Cap::Backspace));
-        assert_eq!(app.state.search, "b");
+        assert_eq!(app.state.search, "back");
         tap(&mut app, &f, &i, Action::ClearSearch);
         assert_eq!(app.state.search, "");
-        type_text(&mut app, &f, &i, "xpsj");
+        type_text(&mut app, &f, &i, "timeout");
         tap(&mut app, &f, &i, Action::Type(Cap::Enter));
         assert_eq!(app.screen(), Screen::ScreenOff, "return opens the first result");
         app.key(Key::Back, 0);

@@ -57,7 +57,7 @@ impl App {
     pub fn log_ended(&mut self, end: TermEnd) {
         let (l, Some(log)) = (self.state.lang, self.log.as_mut()) else { return };
         let how = fmt::term_end(l, &end);
-        log.feed(tr!(l, "\r\n[日志读取结束：{how}]\r\n", "\r\n[記錄讀取結束：{how}]\r\n", "\r\n[the log ended: {how}]\r\n").as_bytes());
+        log.feed(tr!(l, "\r\n[the log ended: {how}]\r\n").as_bytes());
         log.running = false;
         self.refresh();
     }
@@ -76,7 +76,7 @@ impl App {
     pub fn term_ended(&mut self, end: TermEnd) {
         let (l, term) = (self.state.lang, self.term.as_mut().expect("only a shell that started ends"));
         let how = fmt::term_end(l, &end);
-        term.feed(tr!(l, "\r\n[{how}。按「回车」重新启动]\r\n", "\r\n[{how}。按「Enter」重新啟動]\r\n", "\r\n[{how}. Press Enter to start it again]\r\n").as_bytes());
+        term.feed(tr!(l, "\r\n[{how}. Press Enter to start it again]\r\n").as_bytes());
         term.running = false;
         if self.screen() == Screen::Terminal {
             self.refresh();

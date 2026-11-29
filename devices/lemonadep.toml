@@ -8,7 +8,7 @@ ab = true
 # image's own ramdisk, started when the bootloader leaves out
 # androidboot.force_normal_boot. The image is padded to the boot partition.
 partition_size = 201326592
-soc = { hans = "骁龙888", hant = "驍龍888", en = "Snapdragon 888" }
+soc = { en = "Snapdragon 888" }
 
 # The 9 Pro's 6.7-inch 1440 by 3216 LTPO panel. The OnePlus 9 shares this
 # image with its 1080 by 2400 panel: the density is taken for the width the

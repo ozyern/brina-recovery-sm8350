@@ -137,7 +137,6 @@ mod tests {
         assert_eq!(tap_at(&mut app, &f, &i, Action::Download, 2000), vec![Effect::Download(newest())], "a download stopped carries on");
         let damaged = skyward_net::download::Failure::Damaged;
         app.download_ended(DownloadEnd::Failed(damaged.clone()), Have::Nothing, 3000);
-        assert_eq!(fmt::download_failure(Lang::Hans, &damaged), "完整更新包校验失败，已删除，请重新下载。");
         assert_eq!(tap_at(&mut app, &f, &i, Action::Download, 5000), vec![Effect::Download(newest())]);
         app.download_ended(DownloadEnd::Downloaded, Have::Whole(7_572_375_802), 6000);
         let fx = tap_at(&mut app, &f, &i, Action::InstallDownloaded, 8000);

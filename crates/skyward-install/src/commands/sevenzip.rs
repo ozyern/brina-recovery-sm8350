@@ -423,7 +423,7 @@ mod tests {
         assert!(!fits("?", ""));
         assert!(!fits("super", "super.img"));
         assert!(!fits("*.*", "README"), "a name without a dot does not fit *.*, as with 7-Zip on Linux");
-        assert!(fits("镜像?.img", "镜像一.img"), "a wildcard stands for a character, not a byte");
+        assert!(fits("image?.img", "imageé.img"), "a wildcard stands for a character, not a byte");
     }
 
     #[test]

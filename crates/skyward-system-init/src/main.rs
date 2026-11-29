@@ -665,7 +665,7 @@ mod tests {
     #[test]
     fn a_reason_goes_into_misc_on_one_short_line() {
         assert_eq!(reason("could not\nmount"), "could not mount");
-        let long = "长".repeat(400);
+        let long = "अ".repeat(400);
         let r = reason(&long);
         assert!(r.len() <= REASON_MAX && long.starts_with(&r), "cut at a character's edge");
     }

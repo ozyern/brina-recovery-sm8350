@@ -186,7 +186,7 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         State {
-            lang: Lang::Hans,
+            lang: Lang::En,
             language_chosen: false,
             dark: false,
             brightness: SLIDER_START,

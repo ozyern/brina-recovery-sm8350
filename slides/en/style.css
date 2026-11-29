@@ -63,7 +63,7 @@ strong {
   font-weight: 600;
 }
 
-/* ---------- 页面骨架 ---------- */
+/* ---------- page skeleton ---------- */
 
 .slide {
   --tone: var(--accent);
@@ -160,7 +160,7 @@ strong {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 通用组件 ---------- */
+/* ---------- common components ---------- */
 
 .card {
   padding: 32px 36px;
@@ -354,7 +354,7 @@ strong {
   background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232997ff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M6.5 2.8h7.2l4 4v14.4H6.5z'/><path d='M13.5 2.8V7h4.2M9.5 12.5h5M9.5 16h5'/></svg>");
 }
 
-/* ---------- 封面 cover、结束页 closing ---------- */
+/* ---------- cover, closing ---------- */
 
 .cover .content,
 .closing .content {
@@ -419,7 +419,7 @@ strong {
   background: radial-gradient(ellipse, rgb(var(--glow) / 28%) 0%, rgb(var(--glow) / 8%) 40%, rgb(var(--glow) / 0%) 68%);
 }
 
-/* ---------- 目录 agenda ---------- */
+/* ---------- agenda ---------- */
 
 .agenda .content {
   display: flex;
@@ -454,7 +454,7 @@ strong {
   color: var(--text-2);
 }
 
-/* ---------- 章节页 section ---------- */
+/* ---------- section ---------- */
 
 .section .content {
   display: flex;
@@ -494,7 +494,7 @@ strong {
   background: radial-gradient(ellipse, rgb(var(--glow) / 26%) 0%, rgb(var(--glow) / 0%) 65%);
 }
 
-/* ---------- 要点 bullets ---------- */
+/* ---------- bullets ---------- */
 
 .bullets .content {
   display: grid;
@@ -529,7 +529,7 @@ strong {
   color: var(--text-2);
 }
 
-/* ---------- 大数字 hero ---------- */
+/* ---------- hero ---------- */
 
 .hero .head {
   max-width: 900px;
@@ -602,7 +602,7 @@ strong {
   background: radial-gradient(circle, rgb(var(--glow) / 42%) 0%, rgb(var(--glow) / 12%) 38%, rgb(var(--glow) / 0%) 68%);
 }
 
-/* ---------- 数字方块 tiles ---------- */
+/* ---------- tiles ---------- */
 
 .tiles .content {
   display: grid;
@@ -639,7 +639,7 @@ strong {
   background: radial-gradient(ellipse, rgb(var(--glow) / 18%) 0%, rgb(var(--glow) / 0%) 65%);
 }
 
-/* ---------- 对比 compare ---------- */
+/* ---------- compare ---------- */
 
 .compare .content {
   display: grid;
@@ -703,7 +703,7 @@ strong {
   background: radial-gradient(ellipse, rgb(var(--glow) / 20%) 0%, rgb(var(--glow) / 0%) 65%);
 }
 
-/* ---------- 四象限 matrix ---------- */
+/* ---------- matrix ---------- */
 
 .matrix .content {
   display: flex;
@@ -751,7 +751,7 @@ strong {
   margin-top: 18px;
 }
 
-/* ---------- 表格 table ---------- */
+/* ---------- table ---------- */
 
 .data-table {
   width: 100%;
@@ -789,7 +789,7 @@ strong {
   color: var(--text);
 }
 
-/* ---------- 横条 bars ---------- */
+/* ---------- bars ---------- */
 
 .bars .content {
   display: flex;
@@ -870,7 +870,7 @@ strong {
   border-radius: 0 5px 5px 0;
 }
 
-/* ---------- 柱状图 columns ---------- */
+/* ---------- columns ---------- */
 
 .columns .content {
   display: flex;
@@ -923,7 +923,7 @@ strong {
   color: var(--text-2);
 }
 
-/* ---------- 折线图 line ---------- */
+/* ---------- line ---------- */
 
 .line .content {
   display: flex;
@@ -995,7 +995,7 @@ strong {
   white-space: nowrap;
 }
 
-/* ---------- 环形图 donut ---------- */
+/* ---------- donut ---------- */
 
 .donut .content {
   display: grid;
@@ -1084,7 +1084,7 @@ strong {
   color: var(--text-2);
 }
 
-/* ---------- 漏斗 funnel ---------- */
+/* ---------- funnel ---------- */
 
 .funnel .content {
   display: flex;
@@ -1149,7 +1149,7 @@ strong {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 时间轴 timeline ---------- */
+/* ---------- timeline ---------- */
 
 .timeline .content {
   display: flex;
@@ -1229,7 +1229,7 @@ strong {
   color: var(--text-2);
 }
 
-/* ---------- 路线图 roadmap ---------- */
+/* ---------- roadmap ---------- */
 
 .roadmap .content {
   display: grid;
@@ -1281,7 +1281,7 @@ strong {
   box-shadow: inset 0 0 0 1px rgb(41 151 255 / 55%);
 }
 
-/* ---------- 甘特图 gantt ---------- */
+/* ---------- gantt ---------- */
 
 .gantt .content {
   --label: 300px;
@@ -1423,7 +1423,7 @@ strong {
   color: var(--text-3);
 }
 
-/* ---------- 双轨 tracks ---------- */
+/* ---------- tracks ---------- */
 
 .tracks .content {
   --label: 244px;
@@ -1568,7 +1568,7 @@ strong {
   color: var(--text-2);
 }
 
-/* ---------- 流程 process ---------- */
+/* ---------- process ---------- */
 
 .process .content {
   display: grid;
@@ -1623,7 +1623,7 @@ strong {
   color: var(--text-2);
 }
 
-/* ---------- 引用 quote ---------- */
+/* ---------- quote ---------- */
 
 .quote .content {
   display: flex;
@@ -1658,7 +1658,7 @@ strong {
   color: var(--text-2);
 }
 
-/* ---------- 图文 image-text ---------- */
+/* ---------- image-text ---------- */
 
 .image-text .content {
   display: grid;
@@ -1701,7 +1701,7 @@ strong {
   color: var(--text-2);
 }
 
-/* ---------- 图标列表 features ---------- */
+/* ---------- features ---------- */
 
 .features .content {
   display: grid;
@@ -1742,7 +1742,7 @@ strong {
   color: var(--text-2);
 }
 
-/* ---------- 团队 team ---------- */
+/* ---------- team ---------- */
 
 .team .content {
   display: grid;
@@ -1780,7 +1780,7 @@ strong {
   color: var(--text-2);
 }
 
-/* ---------- 截图 posts ---------- */
+/* ---------- posts ---------- */
 
 .posts .content {
   display: grid;
@@ -1847,7 +1847,7 @@ strong {
   background: radial-gradient(ellipse, rgb(var(--glow) / 22%) 0%, rgb(var(--glow) / 0%) 65%);
 }
 
-/* ---------- 标志墙 logos ---------- */
+/* ---------- logos ---------- */
 
 .logos .content {
   display: grid;
@@ -1862,7 +1862,7 @@ strong {
   letter-spacing: 0.08em;
 }
 
-/* ---------- 代码 code ---------- */
+/* ---------- code ---------- */
 
 .code .content {
   display: grid;

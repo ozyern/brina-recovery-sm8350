@@ -46,15 +46,15 @@ Filesystem      Size Used Avail Use% Mounted on\r\n\
 /dev/block/sda9  59M 7.0M   52M  12% /metadata\r\n\
 ishtar:/ # ";
 
-/// A script as the editor shows it: an indented line, a comment in
-/// Chinese, and lines long enough to wrap.
+/// A script as the editor shows it: an indented line, a comment, and
+/// lines long enough to wrap.
 const EDITOR_SAMPLE: &str = "#!/system/bin/sh\n\
-# 开机完成后调整调度器与刷新率\n\
+# After boot, tune the scheduler and the refresh rate\n\
 for cpu in /sys/devices/system/cpu/cpu[0-7]; do\n\
 \techo schedutil > $cpu/cpufreq/scaling_governor\n\
 done\n\
 setprop persist.vendor.display.enable_optimize_refresh 1\n\
-echo \"调度器已调整，刷新率设置写入 /data/local/tmp/refresh.log\" >> /data/local/tmp/refresh.log\n";
+echo \"Scheduler tuned, refresh rate setting written to /data/local/tmp/refresh.log\" >> /data/local/tmp/refresh.log\n";
 
 /// What fsck.f2fs says as it repairs a data partition with one check that
 /// failed and was fixed.
@@ -373,7 +373,7 @@ fn main() -> Result<()> {
             "  Example ROM 2.1 for ishtar",
             "******************************",
             " ",
-            "- 正在检查设备型号",
+            "- Checking the device model",
             "- Mounting system and vendor",
             "- Flashing boot to /dev/block/by-name/boot_b",
             "- Flashing dtbo and vendor_boot to the inactive slot, which takes a few seconds on most devices",
@@ -932,7 +932,7 @@ fn main() -> Result<()> {
             app.set_files("/sdcard/Download".into(), Ok(sample_download()), LISTED);
             app.state.clip = Some(Clip { op: FileOp::Move, path: "/sdcard/README.txt".into() });
         }),
-        ("77-folder-info-dark", Screen::FileInfo, true, &|app| in_download(app, "安装包")),
+        ("77-folder-info-dark", Screen::FileInfo, true, &|app| in_download(app, "Packages")),
         ("78-file-info-light-deleting", Screen::FileInfo, false, &|app| {
             in_download(app, "README.txt");
             app.state.asking_delete = true;
@@ -1329,9 +1329,9 @@ fn sample_download() -> Vec<FileRow> {
     let (today, this_year, earlier) = (LISTED - 4 * 3600, 1_790_380_800, 1_667_692_800);
     vec![
         folder("Skyward", 3, today),
-        folder("安装包", 68, this_year),
+        folder("Packages", 68, this_year),
         file("1d9bf122-130e-4db7-ae55-460c84819f0e.pdf", 1_090_000, this_year),
-        file("2021一带一路暨金砖大赛之物联网技术及其在智慧城市与工业互联网领域的应用创新赛表彰文件.pdf", 634_960, earlier),
+        file("2021 International Innovation Contest on IoT Technology and Its Applications in Smart Cities and Industrial Internet - Award Certificate.pdf", 634_960, earlier),
         file("OTA_ishtar_OS3.0.305.0.WMACNXM_20260412_full_package_signed_for_recovery_install.zip", 7_014_220_000, this_year),
         file("README.txt", 900, today),
         file("skyward-recovery-ishtar.img", 104_857_600, today),
@@ -1349,12 +1349,12 @@ fn sample_types() -> Vec<FileRow> {
         ("app-release.apk", 11_300_000),
         ("recovery.log", 486_000),
         ("VID_20261020_201512.mp4", 182_400_000),
-        ("会议录音.m4a", 8_900_000),
+        ("Meeting recording.m4a", 8_900_000),
         ("build.prop", 3_200),
-        ("年度报告.docx", 268_000),
-        ("预算.xlsx", 54_000),
-        ("方案汇报.pptx", 6_100_000),
-        ("用户手册.pdf", 2_300_000),
+        ("Annual report.docx", 268_000),
+        ("Budget.xlsx", 54_000),
+        ("Proposal.pptx", 6_100_000),
+        ("User manual.pdf", 2_300_000),
         ("persist.bak", 33_554_432),
     ]
     .into_iter()
@@ -1413,13 +1413,13 @@ fn nearby() -> Vec<Network> {
         n("Skyward-Guest", -36, 2447, Some(5180), Security::Psk),
         n("Skyward-IoT", -38, 2447, None, Security::Psk),
         n("Skyward-Lab", -45, 2452, None, Security::Psk),
-        n("Skyward客厅", -50, 5180, None, Security::Psk),
+        n("Skyward Living Room", -50, 5180, None, Security::Psk),
         n("Skyward-Mesh", -62, 2452, None, Security::Psk),
         n("Skyward-Office", -68, 2412, None, Security::Psk),
         n("Skyward-5G", -68, 5745, None, Security::Psk),
         n("Skyward-Family", -71, 2462, None, Security::Sae),
         n("Skyward-Garage", -77, 2437, None, Security::Psk),
-        n("Skyward书房", -80, 2437, None, Security::Psk),
+        n("Skyward Study", -80, 2437, None, Security::Psk),
         n("Skyward-Open", -84, 2412, None, Security::Open),
     ]
 }
@@ -1588,16 +1588,16 @@ fn calibrate(fonts: &Fonts, t: &Theme) -> Result<Canvas> {
     for (i, w) in weights.iter().enumerate() {
         let face = fonts.face(*w)?;
         let top = 10.0 + 200.0 * i as f32;
-        c.text_top(&face, "设置", 10.0, top, m.title_px, ink, None);
-        c.text_top(&face, "蓝牙", 210.0, top, m.row_title_px, ink, None);
-        c.text_top(&face, "亮度", 340.0, top, m.sub_px, ink, None);
-        c.text_top(&face, "登录小米账号", 440.0, top, m.account_title_px, ink, None);
+        c.text_top(&face, "Settings", 10.0, top, m.title_px, ink, None);
+        c.text_top(&face, "Bluetooth", 210.0, top, m.row_title_px, ink, None);
+        c.text_top(&face, "Brightness", 340.0, top, m.sub_px, ink, None);
+        c.text_top(&face, "Sign in to your account", 440.0, top, m.account_title_px, ink, None);
         let b = top + 110.0;
-        c.text_top(&face, "享受更多小米服务", 10.0, b, m.sub_px, ink, None);
-        c.text_top(&face, "已开启", 340.0, b, m.sub_px, ink, None);
-        c.text_top(&face, "搜索系统设置项", 480.0, b, m.row_title_px, ink, None);
+        c.text_top(&face, "Get more from your services", 10.0, b, m.sub_px, ink, None);
+        c.text_top(&face, "On", 340.0, b, m.sub_px, ink, None);
+        c.text_top(&face, "Search settings", 480.0, b, m.row_title_px, ink, None);
         c.text(&face, "15:29", 840.0, b + m.status_px * 0.72, m.status_px, ink, None);
-        c.text_top(&face, "新版本", 1010.0, b, m.badge_px, ink, None);
+        c.text_top(&face, "New", 1010.0, b, m.badge_px, ink, None);
         // The stock wordmark is set at a 136.5 px em on the 3.5 px/dp
         // reference panel.
         c.text(&face, "H", 1100.0, top + 105.0, 136.5, ink, None);

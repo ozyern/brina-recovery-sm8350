@@ -1,6 +1,6 @@
-/* Skyward 的 README 配图：在 launch-dark 之上的版式和界面片段，颜色只使用风格的变量 */
+/* README figures: layouts and UI snippets on top of launch-dark, using only the style's colour variables */
 
-/* ---------- 功能页：左侧文字，右侧画面 ---------- */
+/* ---------- feature page: text on the left, picture on the right ---------- */
 
 .slide.feature {
   flex-direction: row;
@@ -58,7 +58,7 @@ html[lang="en"] .feature .headline {
   stroke-linejoin: round;
 }
 
-/* ---------- 界面片段：分组标题、卡片、滑块和列表 ---------- */
+/* ---------- UI snippets: group titles, cards, sliders and lists ---------- */
 
 .ui-section {
   margin: 0 0 18px 40px;
@@ -219,7 +219,7 @@ html[lang="en"] .feature .headline {
   color: var(--text-3);
 }
 
-/* ---------- 标签行：一行名称加一组胶囊 ---------- */
+/* ---------- tag row: a name and a set of pills ---------- */
 
 .chip-rows {
   margin-top: 40px;
@@ -260,7 +260,7 @@ html[lang="en"] .chip-rows ul {
   font-size: 26px;
 }
 
-/* ---------- 分区图：改写的分区、不变的分区和 data 分区中的文件 ---------- */
+/* ---------- partition map: rewritten partitions, unchanged ones and files in data ---------- */
 
 .disk {
   padding: 36px 36px 40px;
@@ -357,7 +357,7 @@ html[lang="en"] .chip-rows ul {
   line-height: 1.35;
 }
 
-/* ---------- 情形卡片：两列，每张一个图标、一个名称和一句说明 ---------- */
+/* ---------- case cards: two columns, each an icon, a name and a line ---------- */
 
 .cases {
   display: grid;
@@ -401,7 +401,7 @@ html[lang="en"] .chip-rows ul {
   color: var(--text-2);
 }
 
-/* ---------- 锁屏图案 ---------- */
+/* ---------- lock pattern ---------- */
 
 .lock {
   display: flex;
@@ -446,7 +446,7 @@ html[lang="en"] .chip-rows ul {
   fill: var(--accent);
 }
 
-/* ---------- 流向：每行从来源到结果的三步 ---------- */
+/* ---------- flow: three steps per row from source to result ---------- */
 
 .flows > li + li {
   margin-top: 44px;
@@ -496,7 +496,7 @@ html[lang="en"] .chip-rows ul {
   height: 32px;
 }
 
-/* ---------- 设置列表的行尾：勾选和开关；列表下方的说明和红色滑块 ---------- */
+/* ---------- settings row ends: checks and switches; note under the list and red slider ---------- */
 
 .ui-list.tight li {
   padding-top: 16px;
@@ -614,7 +614,7 @@ html[lang="en"] .chip-rows.compact ul {
   padding: 10px 20px;
 }
 
-/* ---------- 终端：等宽文字的屏幕和手机键盘缺少的按键 ---------- */
+/* ---------- terminal: monospaced screen and the keys a phone keyboard lacks ---------- */
 
 .term {
   padding: 34px 40px;
@@ -676,7 +676,7 @@ html[lang="en"] .chip-rows.compact ul {
   height: 32px;
 }
 
-/* ---------- 文件管理：路径胶囊和文件列表 ---------- */
+/* ---------- files: path pills and file list ---------- */
 
 .fm {
   padding: 30px 0 14px;
@@ -780,7 +780,7 @@ html[lang="en"] .chip-rows.compact ul {
   text-anchor: middle;
 }
 
-/* ---------- 连接电脑：手机和电脑之间的数据线，以及三种用法 ---------- */
+/* ---------- computer link: the cable between phone and computer, and three uses ---------- */
 
 .usb {
   display: flex;
@@ -883,7 +883,7 @@ html[lang="en"] .chip-rows.compact ul {
   color: var(--parallel);
 }
 
-/* ---------- 没有系统时：分区条和两组功能 ---------- */
+/* ---------- no system: partition bar and two sets of features ---------- */
 
 .bare .strip {
   display: grid;
@@ -972,7 +972,7 @@ html[lang="en"] .chip-rows.compact ul {
   color: var(--text-3);
 }
 
-/* ---------- 系统的请求：左侧为请求，右侧为 Skyward 的处理 ---------- */
+/* ---------- system requests: request on the left, the recovery's handling on the right ---------- */
 
 .asks .cols,
 .asks li {
@@ -1038,7 +1038,7 @@ html[lang="en"] .chip-rows.compact ul {
   height: 30px;
 }
 
-/* ---------- 搜索：搜索栏、结果和输入的例子 ---------- */
+/* ---------- search: search bar, results and typed examples ---------- */
 
 .search-bar {
   display: flex;
@@ -1098,7 +1098,7 @@ html[lang="en"] .chip-rows.compact ul {
   color: var(--text-3);
 }
 
-/* ---------- 关于本机：机型、参数方块和信息卡片 ---------- */
+/* ---------- about: model, spec tiles and info cards ---------- */
 
 .device .model {
   font-size: 52px;

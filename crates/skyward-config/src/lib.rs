@@ -303,8 +303,6 @@ pub struct Owners {
 /// simplified and in traditional characters, and English.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Names {
-    pub hans: String,
-    pub hant: String,
     pub en: String,
 }
 
@@ -791,7 +789,6 @@ mod tests {
         assert_eq!(cfg.device.codename, "nezha");
         assert_eq!(cfg.device.os_version_prop, "ro.mi.os.version.incremental");
         let soc = cfg.device.soc.expect("nezha names its SoC");
-        assert_eq!(soc.hans, "第五代骁龙®8至尊版移动平台");
         assert_eq!(soc.en, "Snapdragon® 8 Elite Gen 5 Mobile Platform");
         assert_eq!(cfg.display.width, 1200);
         assert_eq!(cfg.display.diagonal, Some(6.9));

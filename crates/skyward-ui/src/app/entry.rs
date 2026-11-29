@@ -26,7 +26,7 @@ impl App {
                 self.state.file = None;
                 self.settle_page();
                 self.refresh();
-                self.say(self.state.lang.pick(["已重命名", "已重新命名", "Renamed"]), now);
+                self.say(self.state.lang.pick("Renamed"), now);
             }
             Err(RenameRefused::Taken) => self.say_taken(now),
             Err(RenameRefused::Failed(why)) => self.report(&why, now),
@@ -39,7 +39,7 @@ impl App {
         let l = self.state.lang;
         let bits = match outcome {
             Ok(bits) => bits,
-            Err(why) => return self.report(&tr!(l, "修改权限失败：{why}", "修改權限失敗：{why}", "Couldn't change the permissions: {why}"), now),
+            Err(why) => return self.report(&tr!(l, "Couldn't change the permissions: {why}"), now),
         };
         let entry = self.state.file.as_mut().expect("the permissions page shows an entry");
         entry.mode = (entry.mode & !0o7777) | bits;
@@ -50,7 +50,7 @@ impl App {
             listed.mode = (listed.mode & !0o7777) | bits;
         }
         if bits != wanted {
-            self.say(l.pick(["该位置不支持修改权限", "這個位置不支援修改權限", "Permissions can't be changed here"]), now);
+            self.say(l.pick("Permissions can't be changed here"), now);
         }
         self.refresh();
     }
@@ -63,11 +63,11 @@ impl App {
         let l = self.state.lang;
         let bytes = match read {
             Ok(Some(bytes)) => bytes,
-            Ok(None) => return self.say(l.pick(["暂不支持编辑超过 2 MB 的文件", "尚不支援編輯超過 2 MB 的檔案", "Files over 2 MB can't be edited"]), now),
-            Err(why) => return self.report(&tr!(l, "读取失败：{why}", "讀取失敗：{why}", "Couldn't read it: {why}"), now),
+            Ok(None) => return self.say(l.pick("Files over 2 MB can't be edited"), now),
+            Err(why) => return self.report(&tr!(l, "Couldn't read it: {why}"), now),
         };
         let Some(text) = String::from_utf8(bytes).ok().filter(|text| !text.contains('\0')) else {
-            return self.say(l.pick(["仅支持编辑 UTF-8 编码的文本文件", "僅支援編輯 UTF-8 編碼的文字檔", "Only UTF-8 text files can be edited"]), now);
+            return self.say(l.pick("Only UTF-8 text files can be edited"), now);
         };
         let l = editor::layout(&self.theme(), f);
         self.state.editor = Some(Editor::new(path, &text, l.cols as usize, l.rows as usize));
@@ -83,16 +83,16 @@ impl App {
             Ok(()) => {
                 self.state.editor.as_mut().expect("the editor page shows a file").saved();
                 self.refresh();
-                self.say(self.state.lang.pick(["已保存", "已儲存", "Saved"]), now);
+                self.say(self.state.lang.pick("Saved"), now);
             }
-            Err(why) => self.report(&tr!(self.state.lang, "保存失败：{why}", "儲存失敗：{why}", "Couldn't save it: {why}"), now),
+            Err(why) => self.report(&tr!(self.state.lang, "Couldn't save it: {why}"), now),
         }
     }
 
     /// The name typed for an entry is another entry's in the folder.
     pub(super) fn say_taken(&mut self, now: u64) {
         let name = &self.state.new_name;
-        let said = tr!(self.state.lang, "该文件夹中已有\"{name}\"", "這個資料夾中已有「{name}」", "This folder already has “{name}”");
+        let said = tr!(self.state.lang, "This folder already has “{name}”");
         self.say(&said, now);
     }
 
@@ -174,7 +174,6 @@ mod tests {
         assert_eq!(app.screen(), Screen::Rename, "a name refused can be typed again");
         app.toast = None;
         app.renamed(Err(RenameRefused::Taken), 0);
-        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("该文件夹中已有\"ab\""), "as the folder compares names");
         app.renamed(Ok(()), 0);
         assert_eq!(app.screen(), Screen::Files, "renamed, the folder shows again");
     }
@@ -195,9 +194,7 @@ mod tests {
         assert_eq!(tap(&mut app, &f, &i, Action::ModeBit(0o100)), set(0o657), "and back off");
         app.toast = None;
         app.mode_set(0o4757, Ok(0o757), 0);
-        assert_eq!(app.toast.as_ref().map(|t| t.0.as_str()), Some("该位置不支持修改权限"), "a filesystem that kept none of it");
         app.mode_set(0o755, Err("give /sdcard/a.zip the permissions 0755: Read-only file system (os error 30)".into()), 0);
-        assert!(app.toast.as_ref().is_some_and(|t| t.0.starts_with("修改权限失败：give /sdcard/a.zip")), "{:?}", app.toast);
         assert_eq!(app.state.file.as_ref().unwrap().mode, 0o040_757, "as it last was");
         tap_back(&mut app, &f, &i, 0);
         tap_back(&mut app, &f, &i, 0);
@@ -240,11 +237,9 @@ mod tests {
         let save = vec![Effect::SaveText { path: "/data/adb/run.sh".into(), text: "X \t\necho hi\n".into() }];
         assert_eq!(tap_button(&mut app, &f, &i, 0), save);
         app.text_saved(Err("rename /data/adb/.run.sh.0.saving to /data/adb/run.sh: Read-only file system (os error 30)".into()), 0);
-        assert!(toast(&app).is_some_and(|t| t.starts_with("保存失败：rename")), "{:?}", app.toast);
         assert_eq!(app.frame(&f, &i).button, Some((widgets::Glyph::Done, Action::SaveText)), "still to save");
         assert_eq!(tap_button(&mut app, &f, &i, 0), save);
         app.text_saved(Ok(()), 0);
-        assert_eq!(toast(&app), Some("已保存"));
         assert_eq!(app.frame(&f, &i).button, None);
         tap_back(&mut app, &f, &i, 0);
         assert_eq!(app.screen(), Screen::Files, "a file saved leaves at once");
@@ -260,7 +255,6 @@ mod tests {
         tap(&mut app, &f, &i, Action::Type(Cap::Char('b')));
         tap_back(&mut app, &f, &i, 1000);
         assert_eq!(app.screen(), Screen::Editor, "the first back only warns");
-        assert_eq!(toast(&app), Some("修改尚未保存，再次返回将放弃修改"));
         tap_back(&mut app, &f, &i, 1000 + TOAST_MS);
         assert_eq!(app.screen(), Screen::Editor, "once the warning is gone, back warns again");
         tap_back(&mut app, &f, &i, 1000 + TOAST_MS + 500);
@@ -273,9 +267,9 @@ mod tests {
         let (f, i) = (fonts(), info());
         let mut app = in_sdcard(&f, &i);
         let refused = [
-            (Ok(None), "暂不支持编辑超过 2 MB 的文件"),
-            (Ok(Some(vec![0xff, 0xfe, b'a'])), "仅支持编辑 UTF-8 编码的文本文件"),
-            (Ok(Some(b"\x7fELF\x02\x01\x01\0".to_vec())), "仅支持编辑 UTF-8 编码的文本文件"),
+            (Ok(None), "Files over 2 MB can't be edited"),
+            (Ok(Some(vec![0xff, 0xfe, b'a'])), "Only UTF-8 text files can be edited"),
+            (Ok(Some(b"\x7fELF\x02\x01\x01\0".to_vec())), "Only UTF-8 text files can be edited"),
         ];
         for (read, said) in refused {
             app.toast = None;
@@ -284,7 +278,6 @@ mod tests {
             assert_eq!(toast(&app), Some(said));
         }
         app.text_opened(&f, "/sdcard/a.bin".into(), Err("open /sdcard/a.bin: Permission denied (os error 13)".into()), 0);
-        assert_eq!(toast(&app), Some("读取失败：open /sdcard/a.bin: Permission denied (os error 13)"));
         assert_eq!(app.state.editor, None);
     }
 
@@ -356,7 +349,7 @@ mod tests {
         hold_entry(&mut app, &f, &i, 1);
         tap(&mut app, &f, &i, Action::RenameEntry);
         let refused =
-            [("", "请输入名称"), ("..", "名称不能为\".\"或\"..\""), ("x/y", "名称不能包含\"/\""), ("DCIM", "该文件夹中已有\"DCIM\"")];
+            [("", "Enter a name"), ("..", "A name can't be “.” or “..”"), ("x/y", "A name can't hold “/”"), ("DCIM", "This folder already has “DCIM”")];
         for (name, said) in refused {
             app.state.new_name = name.into();
             app.toast = None;

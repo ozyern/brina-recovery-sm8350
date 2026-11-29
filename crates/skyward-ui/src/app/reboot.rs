@@ -19,10 +19,10 @@ pub const TARGETS: [Target; 6] = [Target::System, Target::Recovery, Target::Fast
 /// Where the fastboot page goes, in the order it lists them: the volume
 /// keys move between them and the power key takes one.
 pub const FASTBOOT_CHOICES: [(Text, Action); 4] = [
-    (["重启到系统", "重新啟動到系統", "Reboot to system"], Action::RebootTo(Target::System)),
-    (["进入恢复模式", "進入復原模式", "Enter recovery"], Action::EnterRecovery),
-    (["重启到 Bootloader", "重新啟動到 Bootloader", "Reboot to bootloader"], Action::RebootTo(Target::Bootloader)),
-    (["关机", "關機", "Power off"], Action::RebootTo(Target::PowerOff)),
+    ("Reboot to system", Action::RebootTo(Target::System)),
+    ("Enter recovery", Action::EnterRecovery),
+    ("Reboot to bootloader", Action::RebootTo(Target::Bootloader)),
+    ("Power off", Action::RebootTo(Target::PowerOff)),
 ];
 
 /// How far a computer has the USB port.

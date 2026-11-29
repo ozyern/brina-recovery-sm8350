@@ -360,9 +360,9 @@ mod tests {
         let exact = "y".repeat(963);
         assert_eq!(records(&exact, 963), [exact.as_str()], "a line a record just holds is one");
         // Each of these characters takes three bytes.
-        let wide = "擦除结束".repeat(3);
+        let wide = "अबकड".repeat(3);
         let cut = records(&wide, 10);
-        assert_eq!(cut, ["擦除结", "束擦除", "结束擦", "除结束"]);
+        assert_eq!(cut, ["अबक", "डअब", "कडअ", "बकड"]);
         assert_eq!(cut.concat(), wide);
     }
 
@@ -371,7 +371,7 @@ mod tests {
     /// write, and goes in whole in writes the kernel takes.
     #[test]
     fn no_write_to_the_kernel_log_is_longer_than_the_kernel_takes() {
-        let said = format!("erasing ended: Format failed: /system/bin/make_f2fs ended with 1: {}\n{}", "Info: ".repeat(400), "错误：设备正忙。".repeat(200));
+        let said = format!("erasing ended: Format failed: /system/bin/make_f2fs ended with 1: {}\n{}", "Info: ".repeat(400), "Erreur : périphérique occupé. ".repeat(200));
         let writes = written(&said);
         assert!(writes.len() > 2);
         for write in &writes {

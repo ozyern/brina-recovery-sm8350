@@ -2831,11 +2831,7 @@ impl Pages<'_> {
     /// Tell the page that work which writes partitions is under way.
     fn say_busy(&mut self, now: u64) {
         self.app.report(
-            self.app.state.lang.pick([
-                "其它写入分区的工作正在进行，请稍后再试",
-                "其它寫入分割區的工作正在進行，請稍後再試",
-                "Other work that writes partitions is under way. Try again shortly.",
-            ]),
+            self.app.state.lang.pick("Other work that writes partitions is under way. Try again shortly."),
             now,
         );
     }
@@ -3007,11 +3003,7 @@ impl Pages<'_> {
             let why = if self.decryptor.is_some() {
                 self.app.state.lang.pick(DATA_OPENING)
             } else {
-                self.app.state.lang.pick([
-                    "其它工作正在进行，请稍后再卸载 data 分区",
-                    "其它工作正在進行，請稍後再卸載 data 分割區",
-                    "Other work is under way. Unmount the data partition shortly.",
-                ])
+                self.app.state.lang.pick("Other work is under way. Unmount the data partition shortly.")
             };
             self.app.report(why, now);
             return Ok(());

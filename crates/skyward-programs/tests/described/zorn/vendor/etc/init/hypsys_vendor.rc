@@ -40,8 +40,6 @@ on property:persist.sys.abreuse.abstatus=yes
     chmod 0775 /mnt/reuse
     mkdir /mnt/reuse/bsplog 0777 system system
 
-# 绑定MiSys interface，RescueParty日志抓取时间较短，调用MiSys接口时HypSys还没启动，绑定后可以提前拉起HypSys
-# 对于其他服务接口不做处理，等待服务正常初始化即可
 service vendor.misys.common /vendor/bin/hypsys_vendor
     class main
     user system

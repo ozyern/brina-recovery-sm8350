@@ -10,9 +10,6 @@ on init
 on init && property:ro.build.ab_update=true
     setprop sys.ota.type update_engine
 
-# 1. system/core/rootdir/init.rc 里面on init阶段 mkdir /mnt/rescue
-# 2. vendor部分 on fs 阶段 mount_all 然后 mount /mnt/rescue
-# 3. 这里必须放到下一个节点, on post-fs 先进行restorecon 然后start mqsasd
 
 on late-init
     # Xiaomi: Create game cgroup in memory cgroup
@@ -409,7 +406,6 @@ on boot
     chown system system /sys/kernel/mimon/task_track/proc_long_thresh_pct
     chown system system /sys/kernel/mimon/task_track/enable
 
-# ODM-HQ ADD：START
 # separate launcher of Redmi and POCO
 on init && property:ro.product.brand=POCO
     setprop ro.miui.product.home "com.mi.android.globallauncher"
