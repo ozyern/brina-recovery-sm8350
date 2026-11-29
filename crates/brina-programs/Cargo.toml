@@ -1,0 +1,20 @@
+[package]
+name = "brina-programs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+# The descriptions of the services a phone's own programs register are XML.
+roxmltree = "0.21.2"
+brina-config = { path = "../brina-config" }
+# The name of the secure element service a phone's weaver may go through,
+# which the recovery serves.
+brina-omapi = { path = "../brina-omapi" }
+
+[dev-dependencies]
+# Looks the accounts the programs run as up as the recovery does on the
+# phone, in the phone's own lists of them.
+brina-sys = { path = "../brina-sys" }
+tempfile = "3.27.0"

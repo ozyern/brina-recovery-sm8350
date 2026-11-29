@@ -1,0 +1,44 @@
+[package]
+name = "brina"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "brina"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { version = "4.5.51", features = ["derive"] }
+brina-config = { path = "../brina-config" }
+brina-block = { path = "../brina-block" }
+brina-vab = { path = "../brina-vab" }
+brina-modules = { path = "../brina-modules" }
+brina-info = { path = "../brina-info" }
+brina-install = { path = "../brina-install" }
+brina-sys = { path = "../brina-sys" }
+brina-lp = { path = "../brina-lp" }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+zip = { version = "8.6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zstd = { version = "0.14.3", default-features = false }
+
+[target.'cfg(target_os = "android")'.dependencies]
+evdev = "0.13.2"
+hex = { workspace = true }
+brina-backup = { path = "../brina-backup" }
+brina-binder = { path = "../brina-binder" }
+brina-crypto = { path = "../brina-crypto" }
+brina-files = { path = "../brina-files" }
+zip = { version = "8.6.0", default-features = false }
+libc = { workspace = true }
+procfs = { version = "0.18.0", default-features = false }
+brina-ui = { path = "../brina-ui" }
+brina-mtp = { path = "../brina-mtp" }
+brina-omapi = { path = "../brina-omapi" }
+brina-programs = { path = "../brina-programs" }
+brina-systems = { path = "../brina-systems" }
+brina-net = { path = "../brina-net" }
+ureq = { version = "=3.5.0", default-features = false }

@@ -1,0 +1,23 @@
+[package]
+name = "brina-preview"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "brina-preview"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+png = "0.17.16"
+serde = { workspace = true }
+toml = { workspace = true }
+brina-config = { path = "../brina-config" }
+brina-info = { path = "../brina-info" }
+brina-install = { path = "../brina-install" }
+brina-net = { path = "../brina-net" }
+brina-systems = { path = "../brina-systems" }
+brina-ui = { path = "../brina-ui" }
+brina-vab = { path = "../brina-vab" }
