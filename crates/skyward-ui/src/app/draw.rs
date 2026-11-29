@@ -471,7 +471,9 @@ impl App {
         }
         if frame.back {
             let (_, chip, x, y) = self.chip.as_ref().expect("a page's `<` is drawn with it");
-            out.lay(chip, *x, *y, bar);
+            // ColorOS shows its round back button whether or not the page
+            // has scrolled.
+            out.lay(chip, *x, *y, 1.0);
             if pressing == Some(Action::Back) {
                 widgets::back_held(out, t);
             } else {

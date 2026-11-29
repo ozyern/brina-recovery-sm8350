@@ -5,7 +5,8 @@ use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 
 /// Where the phone's own partitions keep the table.
-pub const FILES: [&str; 2] = ["/vendor/etc/fstab.qcom", "/odm/etc/fstab.qcom"];
+// The OnePlus 9 / 9 Pro name theirs after androidboot.fstab_suffix=default.
+pub const FILES: [&str; 4] = ["/vendor/etc/fstab.qcom", "/odm/etc/fstab.qcom", "/vendor/etc/fstab.default", "/odm/etc/fstab.default"];
 
 /// One filesystem the phone knows about.
 #[derive(Debug, Clone, PartialEq, Eq)]

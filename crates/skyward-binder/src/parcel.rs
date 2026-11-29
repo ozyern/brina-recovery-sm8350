@@ -10,7 +10,16 @@ fn header() -> i32 {
     /// Where the configuration the recovery ramdisk carries is, which is
     /// not there under the phone's own system.
     const RAMDISK: &str = "/skyward/device.toml";
-    header_for(std::path::Path::new(RAMDISK).exists())
+    /// Android 12 gave recovery builds of libbinder a mark of their own;
+    /// an Android 11 recovery's (the OnePlus 9 Pro's) still writes the
+    /// system's, and turns any other away as BAD_TYPE.
+    const RECOVERY_MARK_SINCE: u32 = 31;
+    static MARK: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
+    *MARK.get_or_init(|| {
+        let recovery = std::path::Path::new(RAMDISK).exists();
+        let sdk = skyward_sys::prop("ro.build.version.sdk").and_then(|v| v.trim().parse::<u32>().ok());
+        header_for(recovery && sdk.is_none_or(|v| v >= RECOVERY_MARK_SINCE))
+    })
 }
 
 fn header_for(recovery: bool) -> i32 {

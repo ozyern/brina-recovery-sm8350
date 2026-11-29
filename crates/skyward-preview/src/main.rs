@@ -1526,6 +1526,17 @@ fn whole_page(app: &mut App, f: &Fonts, info: &DeviceInfo) -> Canvas {
     if let Some(d) = &frame.dock {
         c.put(&d.canvas, (c.h - d.canvas.h) as i32);
     }
+    // The header as the phone shows it at the top of the page: the round
+    // back button and the title beside it.
+    if frame.back {
+        let (chip, x, y) = widgets::back_chip(&t);
+        c.lay(&chip, x, y, 1.0);
+        widgets::back_arrow(&mut c, &t, t.pal.text);
+    }
+    if frame.header || !frame.back {
+        let (x, top, px) = widgets::title_place(&t, frame.title);
+        c.text_top(&f.title, frame.title, x, top, px, t.pal.text, None);
+    }
     widgets::status_bar(&mut c, &t, f, &app.bar(CLOCK, info), t.pal.status);
     c
 }

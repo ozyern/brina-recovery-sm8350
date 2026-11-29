@@ -72,7 +72,7 @@ const REST: Duration = Duration::from_secs(5);
 /// Where logs saved to the temporary folder go, in the recovery service's
 /// own folder, and where in internal storage the others do.
 const TMP_LOGS: &str = "/skyward/run/logs";
-const STORAGE_LOGS: &str = "Brina/logs";
+const STORAGE_LOGS: &str = "BrinaOS/logs";
 
 /// The folder of internal storage the system saves its own screenshots in,
 /// which the gallery shows as its screenshots, and where in the recovery
@@ -213,7 +213,7 @@ impl Transfer {
         let device = skyward_mtp::Device {
             manufacturer: cfg.device.brand.clone(),
             model: info.model.clone(),
-            version: format!("Brina Recovery {}", skyward_info::VERSION),
+            version: format!("BrinaOS Recovery {}", skyward_info::VERSION),
             serial: skyward_sys::prop("ro.serialno").unwrap_or_default(),
             name: info.model.clone(),
             battery: Box::new(|| skyward_info::battery_now().ok().flatten().map(|b| b.level)),
@@ -1292,7 +1292,14 @@ impl<'a> Pages<'a> {
         let inputs = Inputs::open(w, h, cfg.touch.writes.clone())?;
         let started = Instant::now();
         let control = Control::open()?;
-        let haptics = cfg.haptics.as_ref().map(Haptics::open).transpose()?;
+        // A motor that will not open costs the clicks, not the recovery.
+        let haptics = cfg.haptics.as_ref().and_then(|h| match Haptics::open(h) {
+            Ok(haptics) => Some(haptics),
+            Err(e) => {
+                let _ = skyward_sys::kmsg(&format!("haptics: no motor, going on without it: {e:#}"));
+                None
+            }
+        });
         let backlight = Backlight::open()?;
         let first = match &request.work {
             Work::Fastboot => Screen::Fastboot,
@@ -1326,7 +1333,7 @@ impl<'a> Pages<'a> {
         let kept = settings::read()?;
         let locale = request.locale.as_deref().or(info.locale.as_deref());
         let _ = locale.map(Lang::for_locale).transpose()?;
-        // Brina Recovery speaks English only, whatever the system or the
+        // BrinaOS Recovery speaks English only, whatever the system or the
         // settings kept from earlier starts name.
         app.take_settings(kept.settings(), Some(Lang::En));
         app.state.lang = Lang::En;

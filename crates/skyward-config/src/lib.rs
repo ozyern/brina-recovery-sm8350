@@ -151,6 +151,12 @@ pub struct Write {
 pub struct FirmwarePartition {
     /// The partition's name, without the slot it is of.
     pub partition: String,
+    /// Processors to start once their firmware is there, by the names of
+    /// their /dev/subsys_* nodes, on phones where a daemon of the system
+    /// (the peripheral manager) starts them: the OnePlus 9 Pro's battery
+    /// and charger read through its ADSP.
+    #[serde(default)]
+    pub subsystems: Vec<String>,
 }
 
 /// A file a driver asks the firmware loader for, and where it is.
@@ -305,6 +311,11 @@ pub struct Names {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Device {
     pub codename: String,
+    /// Other names the phone's own builds give it as their pre-device,
+    /// such as OnePlus9Pro for lemonadep: a package naming any of them is
+    /// for this phone.
+    #[serde(default)]
+    pub aliases: Vec<String>,
     #[serde(default)]
     pub brand: String,
     #[serde(default)]
@@ -542,6 +553,30 @@ pub fn codename(text: &str) -> Result<String> {
     Ok(named.device.codename)
 }
 
+/// The names the recovery's own device configuration gives this phone
+/// beyond `device`, its ro.product.device: its codename and aliases.
+pub fn phone_names(device: String) -> Vec<String> {
+    #[derive(Deserialize)]
+    struct Named {
+        device: NamedDevice,
+    }
+    #[derive(Deserialize)]
+    struct NamedDevice {
+        codename: String,
+        #[serde(default)]
+        aliases: Vec<String>,
+    }
+    let mut names = vec![device];
+    let config = std::path::Path::new("/").join(ramdisk::CONFIG);
+    if let Some(named) = std::fs::read_to_string(config).ok().and_then(|t| toml::from_str::<Named>(&t).ok()) {
+        names.push(named.device.codename);
+        names.extend(named.device.aliases);
+    }
+    names.retain(|n| !n.is_empty());
+    names.dedup();
+    names
+}
+
 impl DeviceConfig {
     pub fn load(path: impl AsRef<Path>) -> Result<Self> {
         let p = path.as_ref();
@@ -766,7 +801,7 @@ mod tests {
             [Write { path: "/sys/class/touch/touch_dev/enable_touch_raw".into(), value: "0".into() }],
             "its controller reports positions itself"
         );
-        assert_eq!(cfg.firmware, Some(FirmwarePartition { partition: "modem".into() }));
+        assert_eq!(cfg.firmware, Some(FirmwarePartition { partition: "modem".into(), subsystems: Vec::new() }));
         assert_eq!(cfg.partitions.mounted, ["persist"], "the secure world keeps its own files there");
         let [post_boot] = &cfg.services[..] else { panic!("one program: those that use the phone's keys are read from the phone's own partitions") };
         assert_eq!(post_boot.path, "/vendor/bin/sh");

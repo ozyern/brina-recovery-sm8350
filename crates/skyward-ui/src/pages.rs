@@ -147,7 +147,7 @@ pub fn confirm_label(which: Confirm, s: &State) -> (&'static str, bool) {
 
 /// The home page's large title, and what its search bar and the search
 /// page's field say while nothing is typed.
-pub const HOME_TITLE: &str = "Brina";
+pub const HOME_TITLE: &str = "BrinaOS";
 pub const SEARCH_HINT: Text = ["搜索功能与分区", "搜尋功能與分割區", "Search features and partitions"];
 
 const REBOOT_TARGETS: [(Text, Option<Text>); 6] = [
@@ -174,7 +174,7 @@ const SPECS: Text = ["全部参数与信息", "全部規格與資訊", "All spec
 const LOGS: Text = ["导出日志", "匯出記錄", "Export logs"];
 const SCREEN_TIMEOUT: Text = ["息屏时间", "螢幕自動關閉", "Screen timeout"];
 const UPDATE: Text = ["系统更新", "系統更新", "System update"];
-const SKYWARD_UPDATE: Text = ["Brina Recovery 更新", "Brina Recovery 更新", "Brina Recovery update"];
+const SKYWARD_UPDATE: Text = ["BrinaOS Recovery 更新", "BrinaOS Recovery 更新", "BrinaOS Recovery update"];
 const FILES: Text = ["文件管理", "檔案管理", "File manager"];
 const TERMINAL: Text = ["终端", "終端機", "Terminal"];
 const LANGUAGE: Text = ["语言", "語言", "Language"];
@@ -231,10 +231,7 @@ pub fn home(cx: &Ctx) -> Frame {
     let fold = Fold { bar, hint: l.pick(SEARCH_HINT), span: cards_top - bar.y };
     out.push(Hit { rect: bar, action: Action::Open(Screen::Search) });
 
-    let sub = match &i.os_version {
-        Some(v) => format!("{} · {v}", i.codename),
-        None => i.codename.clone(),
-    };
+    let sub = i.codename.clone();
     // Under the phone's name the card holds only what asks for something to
     // be done: a battery too low to install on, an update waiting to merge,
     // and a restart into the slot the system does not run from now.
@@ -521,8 +518,40 @@ pub fn mount(cx: &Ctx) -> Frame {
     Frame::new(t, fit(c, t, bottom), out, l.pick(["挂载", "掛載", "Mount"]), top)
 }
 
-/// Who made the recovery, as the About page names them under its version.
-const AUTHOR: &str = "by @ozyern · based on Skyward © 2026 Kirk Lin";
+/// Who the recovery is built on, in small type at the foot of the About
+/// page.
+const CREDITS: [&str; 2] = ["Based on Skyward © 2026 Kirk Lin", "OnePlus 8T port by Evo-creative"];
+
+/// Where the About card's artwork is kept on the phone, and where the PC
+/// previews may name another file for it.
+const HERO_ART: &str = "/skyward/hero.png";
+const HERO_ART_ENV: &str = "SKYWARD_HERO";
+
+/// The About card's artwork as RGB rows, read once; none where the file is
+/// missing or not a PNG this reads.
+fn hero_art() -> Option<&'static (u32, u32, Vec<u8>)> {
+    static ART: std::sync::OnceLock<Option<(u32, u32, Vec<u8>)>> = std::sync::OnceLock::new();
+    ART.get_or_init(|| {
+        let path = std::env::var(HERO_ART_ENV).unwrap_or_else(|_| HERO_ART.to_string());
+        let file = std::fs::File::open(path).ok()?;
+        let mut decoder = png::Decoder::new(std::io::BufReader::new(file));
+        decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+        let mut reader = decoder.read_info().ok()?;
+        let mut buf = vec![0; reader.output_buffer_size()];
+        let info = reader.next_frame(&mut buf).ok()?;
+        let (w, h) = (info.width, info.height);
+        let px = (w * h) as usize;
+        let rgb = match info.color_type {
+            png::ColorType::Rgb => buf[..px * 3].to_vec(),
+            png::ColorType::Rgba => buf[..px * 4].chunks(4).flat_map(|p| [p[0], p[1], p[2]]).collect(),
+            png::ColorType::Grayscale => buf[..px].iter().flat_map(|&g| [g, g, g]).collect(),
+            png::ColorType::GrayscaleAlpha => buf[..px * 2].chunks(2).flat_map(|p| [p[0], p[0], p[0]]).collect(),
+            _ => return None,
+        };
+        Some((w, h, rgb))
+    })
+    .as_ref()
+}
 
 /// About this device, modelled on the stock「我的设备」: the wordmark, the
 /// version and its author over a moving colour field, and the summary,
@@ -531,19 +560,35 @@ const AUTHOR: &str = "by @ozyern · based on Skyward © 2026 Kirk Lin";
 pub fn about(cx: &Ctx) -> Frame {
     let (t, f) = (cx.t, cx.f);
     let m = &t.m;
-    // The page is drawn whole, under the field: laid out first to learn
-    // how tall it comes to, then drawn that tall.
-    let (_, _, bottom) = about_cards(cx, &mut Canvas::band(m.w, m.h * 3, 0..0, 0..0, Rgba { r: 0, g: 0, b: 0, a: 0 }));
-    let mut c = Canvas::new(m.w, fitted(t, bottom));
-    let (out, summary_top, bottom) = about_cards(cx, &mut c);
-    let canvas = fit(c, t, bottom);
-    let art = HeroArt {
-        wordmark: widgets::wordmark(t, f, "Brina", m.dp(233.7), m.dp(37.8)),
-        version: widgets::version_line(t, f, VERSION),
-        author: widgets::author_line(t, f, AUTHOR),
-        runs: canvas.runs(),
+    // ColorOS's「关于手机」: an artwork card under the title, the cards
+    // under it, and the credits in small type at the foot.
+    let (x, top) = (m.margin, m.content_top + m.dp(4.0));
+    let w = m.w as f32 - m.margin * 2.0;
+    // ColorOS's OTA card keeps its artwork's shape (984 by 840 for
+    // BrinaOS's).
+    let h = hero_art().map_or(w * 840.0 / 984.0, |(aw, ah, _)| w * *ah as f32 / *aw as f32);
+    let cards = top + h + m.card_gap;
+    let credits = |c: &mut Canvas, from: f32| {
+        let mut y = from + m.dp(28.0);
+        for line in CREDITS {
+            c.text_center(&f.body, line, m.w as f32 / 2.0, y, m.label_px, t.pal.value);
+            y += m.label_px * 1.5;
+        }
+        y + m.dp(16.0)
     };
-    Frame { header: false, hero: Some(art), ..Frame::new(t, canvas, out, cx.state.lang.pick(ABOUT), summary_top) }
+    // Laid out first to learn how tall the page comes to, then drawn that
+    // tall.
+    let mut probe = Canvas::band(m.w, m.h * 3, 0..0, 0..0, Rgba { r: 0, g: 0, b: 0, a: 0 });
+    let (_, _, bottom) = about_cards(cx, &mut probe, cards);
+    let bottom = credits(&mut probe, bottom);
+    let mut c = Canvas::new(m.w, fitted(t, bottom));
+    c.clear(t.pal.bg);
+    let art = hero_art().map(|(aw, ah, rgb)| (*aw, *ah, rgb.as_slice()));
+    widgets::hero_card(&mut c, t, f, x, top, w, h, art, HOME_TITLE, VERSION);
+    let (out, _, bottom) = about_cards(cx, &mut c, cards);
+    let bottom = credits(&mut c, bottom);
+    let canvas = fit(c, t, bottom);
+    Frame::new(t, canvas, out, cx.state.lang.pick(ABOUT), top)
 }
 
 const MODEL: Text = ["设备型号", "裝置型號", "Model"];
@@ -565,10 +610,10 @@ fn soc(l: Lang, i: &DeviceInfo) -> Option<&str> {
 
 /// The About page's cards on `c`: what touching them does, where the
 /// first starts, and where the last ends.
-fn about_cards(cx: &Ctx, c: &mut Canvas) -> (Vec<Hit>, f32, f32) {
+fn about_cards(cx: &Ctx, c: &mut Canvas, top: f32) -> (Vec<Hit>, f32, f32) {
     let (t, f, i, l) = (cx.t, cx.f, cx.info, cx.state.lang);
     let m = &t.m;
-    let tone = Tone::hero(t);
+    let tone = Tone::page(t);
     let mut out = Vec::new();
 
     let storage = fmt::storage_used(&i.storage).unwrap_or_else(|| fmt::capacity(i.storage.total));
@@ -582,7 +627,7 @@ fn about_cards(cx: &Ctx, c: &mut Canvas) -> (Vec<Hit>, f32, f32) {
     if let Some(r) = &i.android {
         facts.push(Fact { title: l.pick(ANDROID_VERSION), value: r.clone(), link: false });
     }
-    let summary = widgets::facts(c, t, f, m.dp(490.7), &facts, &tone);
+    let summary = widgets::facts(c, t, f, top, &facts, &tone);
     out.push(Hit { rect: summary.rows[1], action: Action::Open(Screen::Specs) });
 
     let processor = soc(l, i).map_or_else(|| fmt::cpu(l, &i.cpu), str::to_string);
@@ -638,7 +683,7 @@ pub fn specs(cx: &Ctx) -> Frame {
         y = widgets::info_card(&mut c, t, f, y + gap, &[(l.pick(ANDROID_VERSION), fmt::android(l, r, i.security_patch.as_ref()))]);
     }
     y = widgets::info_card(&mut c, t, f, y + gap, &[
-        (l.pick(["Recovery 版本", "Recovery 版本", "Recovery version"]), format!("Brina Recovery {VERSION}")),
+        (l.pick(["Recovery 版本", "Recovery 版本", "Recovery version"]), format!("BrinaOS Recovery {VERSION}")),
         (l.pick(["Recovery 仓库", "Recovery 仓库", "Recovery repository"]), REPOSITORY.to_string()),
         (l.pick(["内核版本", "核心版本", "Kernel version"]), i.kernel.clone()),
     ]);
@@ -1004,13 +1049,13 @@ pub fn install(cx: &Ctx) -> Frame {
     let note = l.pick(["开启后，仅安装带有本机官方签名的刷机包。", "開啟後，僅安裝帶有本機官方簽章的刷機包。", "When on, only zips signed with this phone's official keys install."]);
     let mut y = widgets::footnote(&mut c, t, f, signature.bottom, note);
     if cx.state.recovery_partitions {
-        let row = Row::new(l.pick(["自动重新刷入 Brina Recovery", "自動重新刷入 Brina Recovery", "Flash Brina Recovery again"])).trail(Trail::Switch(cx.state.keep_recovery));
+        let row = Row::new(l.pick(["自动重新刷入 BrinaOS Recovery", "自動重新刷入 BrinaOS Recovery", "Flash BrinaOS Recovery again"])).trail(Trail::Switch(cx.state.keep_recovery));
         let options = widgets::list(&mut c, t, f, y + t.m.card_gap, &[row]);
         out.extend(hits(&options.rows, &[Action::Toggle(Switch::KeepRecovery)]));
         let note = l.pick([
-            "开启后，安装系统更新或刷机包时，会把 Brina Recovery 重新刷入安装到的那个槽的 recovery 分区。",
-            "開啟後，安裝系統更新或刷機包時，會把 Brina Recovery 重新刷入安裝到的那個槽的 recovery 分割區。",
-            "When on, Brina Recovery goes back into the recovery partition of the slot the update or package installs to.",
+            "开启后，安装系统更新或刷机包时，会把 BrinaOS Recovery 重新刷入安装到的那个槽的 recovery 分区。",
+            "開啟後，安裝系統更新或刷機包時，會把 BrinaOS Recovery 重新刷入安裝到的那個槽的 recovery 分割區。",
+            "When on, BrinaOS Recovery goes back into the recovery partition of the slot the update or package installs to.",
         ]);
         y = widgets::footnote(&mut c, t, f, options.bottom, note);
     }
@@ -1102,7 +1147,7 @@ fn system_stage(l: Lang, stage: Option<&Stage>) -> (String, Option<f32>) {
     }
 }
 
-const REFLASHING: Text = ["正在重新刷入 Brina Recovery", "正在重新刷入 Brina Recovery", "Flashing Brina Recovery again"];
+const REFLASHING: Text = ["正在重新刷入 BrinaOS Recovery", "正在重新刷入 BrinaOS Recovery", "Flashing BrinaOS Recovery again"];
 
 /// What the card says while an install script runs, and how far it is: the
 /// last line the script showed and how far it says it is, then Skyward
@@ -1126,13 +1171,13 @@ fn reflashed(c: &mut Canvas, cx: &Ctx, y: f32) -> f32 {
         Some(Reflash::Written(written)) => {
             let slots = fmt::slots(l, written);
             let said = match (l, written.len()) {
-                (Lang::En, 1) => format!("Brina Recovery went back into {slots}'s recovery partition."),
-                _ => tr!(l, "已将 Brina Recovery 重新刷入{slots} 的 recovery 分区。", "已將 Brina Recovery 重新刷入{slots} 的 recovery 分割區。", "Brina Recovery went back into the recovery partitions of {slots}."),
+                (Lang::En, 1) => format!("BrinaOS Recovery went back into {slots}'s recovery partition."),
+                _ => tr!(l, "已将 BrinaOS Recovery 重新刷入{slots} 的 recovery 分区。", "已將 BrinaOS Recovery 重新刷入{slots} 的 recovery 分割區。", "BrinaOS Recovery went back into the recovery partitions of {slots}."),
             };
             widgets::footnote(c, t, f, y, &said)
         }
         Some(Reflash::Failed(why)) => {
-            let note = l.pick(["未能将 Brina Recovery 重新刷入 recovery 分区。", "無法將 Brina Recovery 重新刷入 recovery 分割區。", "Couldn't flash Brina Recovery back into the recovery partitions."]);
+            let note = l.pick(["未能将 BrinaOS Recovery 重新刷入 recovery 分区。", "無法將 BrinaOS Recovery 重新刷入 recovery 分割區。", "Couldn't flash BrinaOS Recovery back into the recovery partitions."]);
             let y = widgets::footnote(c, t, f, y, note);
             widgets::footnote(c, t, f, y, why)
         }
@@ -1930,9 +1975,9 @@ pub fn backup(cx: &Ctx) -> Frame {
     ]);
     out.extend(hits(&options.rows, &[Action::Toggle(Switch::Compress), Action::Toggle(Switch::Verify)]));
     let note = l.pick([
-        "备份将保存在 Brina/backups 文件夹中，以开始备份的时间命名。",
-        "備份將儲存在 Brina/backups 資料夾中，以開始備份的時間命名。",
-        "Backups go in the Brina/backups folder, named by when they began.",
+        "备份将保存在 BrinaOS/backups 文件夹中，以开始备份的时间命名。",
+        "備份將儲存在 BrinaOS/backups 資料夾中，以開始備份的時間命名。",
+        "Backups go in the BrinaOS/backups folder, named by when they began.",
     ]);
     let y = widgets::footnote(&mut c, t, f, options.bottom, note);
     let (label, danger) = confirm_label(Confirm::Backup, cx.state);
@@ -1966,9 +2011,9 @@ pub fn restore(cx: &Ctx) -> Frame {
         list.bottom
     };
     let note = l.pick([
-        "将在内部存储和 U 盘中的 Brina/backups 文件夹查找备份，查找内部存储需先完成「解密」。",
-        "將在內部儲存空間和 USB 隨身碟中的 Brina/backups 資料夾尋找備份，尋找內部儲存空間需先完成「解密」。",
-        "Backups are looked for in the Brina/backups folders of internal storage and the USB drive. Internal storage needs the data partition decrypted first.",
+        "将在内部存储和 U 盘中的 BrinaOS/backups 文件夹查找备份，查找内部存储需先完成「解密」。",
+        "將在內部儲存空間和 USB 隨身碟中的 BrinaOS/backups 資料夾尋找備份，尋找內部儲存空間需先完成「解密」。",
+        "Backups are looked for in the BrinaOS/backups folders of internal storage and the USB drive. Internal storage needs the data partition decrypted first.",
     ]);
     let bottom = widgets::footnote(&mut c, t, f, bottom, note);
     Frame::new(t, fit(c, t, bottom), out, l.pick(["恢复", "還原", "Restore"]), top)
@@ -2173,8 +2218,8 @@ pub fn backup_job(cx: &Ctx) -> Frame {
             let (title, color, detail) = match end {
                 BackupEnd::Saved(name) => {
                     let saved = match job.place {
-                        Place::Storage => tr!(l, "已保存到内部存储的 Brina/backups/{name}", "已儲存到內部儲存空間的 Brina/backups/{name}", "Saved to Brina/backups/{name} in internal storage"),
-                        Place::UsbDrive => tr!(l, "已保存到 U 盘的 Brina/backups/{name}", "已儲存到 USB 隨身碟的 Brina/backups/{name}", "Saved to Brina/backups/{name} on the USB drive"),
+                        Place::Storage => tr!(l, "已保存到内部存储的 BrinaOS/backups/{name}", "已儲存到內部儲存空間的 BrinaOS/backups/{name}", "Saved to BrinaOS/backups/{name} in internal storage"),
+                        Place::UsbDrive => tr!(l, "已保存到 U 盘的 BrinaOS/backups/{name}", "已儲存到 USB 隨身碟的 BrinaOS/backups/{name}", "Saved to BrinaOS/backups/{name} on the USB drive"),
                     };
                     (l.pick(BACKUP_COMPLETE), GREEN, saved)
                 }
@@ -2819,9 +2864,9 @@ pub fn skyward_update(cx: &Ctx) -> Frame {
             "The new version is downloaded from GitHub and goes into the recovery partitions once its SHA-256 checks out. The system and user data are left as they are.",
         ]),
         l.pick([
-            "新版本将写入下次启动所用槽位的 recovery 分区；另一个槽位装有 Brina Recovery 时，也会一并更新。",
-            "新版本將寫入下次啟動所用槽位的 recovery 分割區；另一個槽位裝有 Brina Recovery 時，也會一併更新。",
-            "The new version goes into the recovery partition of the slot that starts next, and into the other slot's where it holds Brina Recovery.",
+            "新版本将写入下次启动所用槽位的 recovery 分区；另一个槽位装有 BrinaOS Recovery 时，也会一并更新。",
+            "新版本將寫入下次啟動所用槽位的 recovery 分割區；另一個槽位裝有 BrinaOS Recovery 時，也會一併更新。",
+            "The new version goes into the recovery partition of the slot that starts next, and into the other slot's where it holds BrinaOS Recovery.",
         ]),
         l.pick(["更新完成后，重启到恢复模式即可使用新版本。", "更新完成後，重新啟動到復原模式即可使用新版本。", "Once updated, reboot to recovery to use the new version."]),
     ];
@@ -2894,12 +2939,12 @@ fn skyward_online(c: &mut Canvas, cx: &Ctx, y: f32, out: &mut Vec<Hit>) -> f32 {
         Some(SkywardJob { outcome: Some(SkywardEnd::Updated(slots)), .. }) => {
             let names = fmt::slots(l, slots);
             let detail = match (l, slots.len()) {
-                (Lang::En, 1) => format!("Brina Recovery {version} is in {names}'s recovery partition."),
+                (Lang::En, 1) => format!("BrinaOS Recovery {version} is in {names}'s recovery partition."),
                 _ => tr!(
                     l,
-                    "已将 Brina Recovery {version} 刷入{names} 的 recovery 分区。",
-                    "已將 Brina Recovery {version} 刷入{names} 的 recovery 分割區。",
-                    "Brina Recovery {version} is in the recovery partitions of {names}."
+                    "已将 BrinaOS Recovery {version} 刷入{names} 的 recovery 分区。",
+                    "已將 BrinaOS Recovery {version} 刷入{names} 的 recovery 分割區。",
+                    "BrinaOS Recovery {version} is in the recovery partitions of {names}."
                 ),
             };
             let y = widgets::list(c, t, f, y + gap, &[standing(l.pick(["更新成功", "更新成功", "Updated"]), GREEN, Icon::Install, &detail)]).bottom;
@@ -2920,14 +2965,14 @@ fn skyward_online(c: &mut Canvas, cx: &Ctx, y: f32, out: &mut Vec<Hit>) -> f32 {
                     let names = fmt::slots(l, slots);
                     let warning = match (l, slots.len()) {
                         (Lang::En, 1) => format!(
-                            "{}'s recovery partition was only partly written, so rebooting to recovery may not start Brina Recovery. Update again, and reboot once it's done.",
+                            "{}'s recovery partition was only partly written, so rebooting to recovery may not start BrinaOS Recovery. Update again, and reboot once it's done.",
                             capitalized(l, &names)
                         ),
                         _ => tr!(
                             l,
-                            "{names} 的 recovery 分区仅写入了部分内容，重启到恢复模式可能无法进入 Brina Recovery。请重新更新，完成后再重启。",
-                            "{names} 的 recovery 分割區僅寫入了部分內容，重新啟動到復原模式可能無法進入 Brina Recovery。請重新更新，完成後再重新啟動。",
-                            "The recovery partitions of {names} were only partly written, so rebooting to recovery may not start Brina Recovery. Update again, and reboot once it's done."
+                            "{names} 的 recovery 分区仅写入了部分内容，重启到恢复模式可能无法进入 BrinaOS Recovery。请重新更新，完成后再重启。",
+                            "{names} 的 recovery 分割區僅寫入了部分內容，重新啟動到復原模式可能無法進入 BrinaOS Recovery。請重新更新，完成後再重新啟動。",
+                            "The recovery partitions of {names} were only partly written, so rebooting to recovery may not start BrinaOS Recovery. Update again, and reboot once it's done."
                         ),
                     };
                     y = widgets::footnote(c, t, f, y, &warning);
@@ -2962,9 +3007,9 @@ pub fn wlan(cx: &Ctx) -> Frame {
     match &w.power {
         Power::Off => {
             let note = l.pick([
-                "开启后，可连接 WLAN 下载系统更新和 Brina Recovery 新版本。",
-                "開啟後，可連接 Wi-Fi 下載系統更新和 Brina Recovery 新版本。",
-                "When on, system updates and new versions of Brina Recovery can download over Wi-Fi.",
+                "开启后，可连接 WLAN 下载系统更新和 BrinaOS Recovery 新版本。",
+                "開啟後，可連接 Wi-Fi 下載系統更新和 BrinaOS Recovery 新版本。",
+                "When on, system updates and new versions of BrinaOS Recovery can download over Wi-Fi.",
             ]);
             y = widgets::footnote(&mut c, t, f, y, note)
         }
@@ -3543,7 +3588,7 @@ pub fn language(cx: &Ctx) -> Frame {
     let (t, f, l) = (cx.t, cx.f, cx.state.lang);
     let mut c = page(cx);
     let top = t.m.content_top;
-    // Brina Recovery offers English alone.
+    // BrinaOS Recovery offers English alone.
     let rows: Vec<Row> = [Lang::En].iter().map(|&k| Row::new(k.name()).trail(Trail::Check(k == l))).collect();
     let list = widgets::list(&mut c, t, f, top, &rows);
     let out = hits(&list.rows, &[Action::Language(Lang::En)]);
@@ -3586,7 +3631,7 @@ pub fn logs(cx: &Ctx) -> Frame {
     out.extend(hits(&parts.rows, &[Action::LogPart(0), Action::LogPart(1)]));
     let y = widgets::section(&mut c, t, f, parts.bottom, l.pick(["保存到", "儲存到", "Save to"]));
     let storage = l.pick(match cx.state.data.storage_open() {
-        true => ["Brina/logs 文件夹", "Brina/logs 資料夾", "The Brina/logs folder"],
+        true => ["BrinaOS/logs 文件夹", "BrinaOS/logs 資料夾", "The BrinaOS/logs folder"],
         false => DECRYPT_NEEDED,
     });
     let places = widgets::list(&mut c, t, f, y, &[
@@ -3610,13 +3655,13 @@ pub fn logs(cx: &Ctx) -> Frame {
 /// Skyward's licence, in Chinese, ahead of the words the licence gives for
 /// a program's notice; English reads those words alone.
 const LICENSE_NOTICE: [&str; 2] = [
-    "Brina Recovery 是自由软件：你可以依据自由软件基金会发布的 GNU 通用公共许可证第 3 版，或（由你选择）任何更新的版本，重新发布和修改它。\n\n\
-发布 Brina Recovery 是希望它有用，但不附带任何担保，也不担保其适销性或适用于特定用途。详见 GNU 通用公共许可证。",
-    "Brina Recovery 是自由軟體：你可以依據自由軟體基金會發布的 GNU 通用公眾授權條款第 3 版，或（由你選擇）任何更新的版本，重新發布和修改它。\n\n\
-發布 Brina Recovery 是希望它有用，但不附帶任何擔保，也不擔保其適銷性或適用於特定用途。詳見 GNU 通用公眾授權條款。",
+    "BrinaOS Recovery 是自由软件：你可以依据自由软件基金会发布的 GNU 通用公共许可证第 3 版，或（由你选择）任何更新的版本，重新发布和修改它。\n\n\
+发布 BrinaOS Recovery 是希望它有用，但不附带任何担保，也不担保其适销性或适用于特定用途。详见 GNU 通用公共许可证。",
+    "BrinaOS Recovery 是自由軟體：你可以依據自由軟體基金會發布的 GNU 通用公眾授權條款第 3 版，或（由你選擇）任何更新的版本，重新發布和修改它。\n\n\
+發布 BrinaOS Recovery 是希望它有用，但不附帶任何擔保，也不擔保其適銷性或適用於特定用途。詳見 GNU 通用公眾授權條款。",
 ];
 
-const LICENSE_ORIGINAL: &str = "Brina Recovery\nCopyright (C) 2026 ozyern (@ozyern)\nOnePlus 9 / 9 Pro (lemonade, lemonadep) port and the Brina Recovery changes.\n\n\
+const LICENSE_ORIGINAL: &str = "BrinaOS Recovery\nCopyright (C) 2026 ozyern (@ozyern)\nOnePlus 9 / 9 Pro (lemonade, lemonadep) port and the BrinaOS Recovery changes.\n\n\
 Based on Skyward\nCopyright (C) 2026 Kirk Lin\n\n\
 OnePlus 8T (kebab) port: modified in 2026 by Evo-creative.\n\
 Copyright (C) 2026 Evo-creative for the changes in this port.\n\n\
@@ -3626,7 +3671,7 @@ You should have received a copy of the GNU General Public License along with thi
 
 const LICENSE_TERMS: Text = ["许可证", "授權條款", "License"];
 
-/// Brina Recovery's own licence.
+/// BrinaOS Recovery's own licence.
 pub fn license(cx: &Ctx) -> Frame {
     let (t, f, l) = (cx.t, cx.f, cx.state.lang);
     let mut c = long_page(cx);
@@ -4123,8 +4168,8 @@ mod tests {
         assert_eq!(script_stage(l, None, &[]), ("正在运行安装脚本", None));
         assert_eq!(script_stage(Lang::En, None, &[]), ("Running the install script", None));
         assert_eq!(script_stage(l, Some(&Stage::Script { thousandths: 250 }), &said), ("- Flashing boot", Some(0.25)), "past a blank line");
-        assert_eq!(script_stage(l, Some(&Stage::Reflashing { done: 1, total: 4 }), &said), ("正在重新刷入 Brina Recovery", Some(0.25)));
-        assert_eq!(update_stage(Lang::En, Some(&Stage::Reflashing { done: 3, total: 4 })), ("Flashing Brina Recovery again".to_string(), Some(0.75)));
+        assert_eq!(script_stage(l, Some(&Stage::Reflashing { done: 1, total: 4 }), &said), ("正在重新刷入 BrinaOS Recovery", Some(0.25)));
+        assert_eq!(update_stage(Lang::En, Some(&Stage::Reflashing { done: 3, total: 4 })), ("Flashing BrinaOS Recovery again".to_string(), Some(0.75)));
         assert_eq!(update_stage(Lang::Hant, Some(&Stage::Writing { done: 1, total: 4 })).0, "第 1 步，共 3 步：寫入新系統 25%");
     }
 

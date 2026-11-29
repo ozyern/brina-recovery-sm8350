@@ -1594,12 +1594,12 @@ mod tests {
         assert_eq!(bytes(131_072), "131KB");
         assert_eq!(bytes(64), "64B");
         // The Xiaomi 13 Ultra's installed system, by its ro.build.date.utc.
-        assert_eq!(date(HANS, 1_778_243_655, 0), "2026年5月8日");
-        assert_eq!(date(Lang::En, 1_778_243_655, 0), "May 8, 2026");
-        assert_eq!(date(HANS, 0, 0), "1970年1月1日");
+        assert_eq!(date(HANS, 1_778_243_655, CN), "2026年5月8日");
+        assert_eq!(date(Lang::En, 1_778_243_655, CN), "May 8, 2026");
+        assert_eq!(date(HANS, 0, CN), "1970年1月1日");
         // Midnight on a leap day in UTC is eight in the morning in China.
-        assert_eq!(date(HANS, 1_709_164_800, 0), "2024年2月29日");
-        assert_eq!(date(HANS, 1_709_164_800 - 8 * 3600 - 1, 0), "2024年2月28日");
+        assert_eq!(date(HANS, 1_709_164_800, CN), "2024年2月29日");
+        assert_eq!(date(HANS, 1_709_164_800 - 8 * 3600 - 1, CN), "2024年2月28日");
         assert_eq!(patch(HANS, &PatchLevel { year: 2026, month: 4, day: 1 }), "2026年4月1日");
         assert_eq!(slots(HANS, &[Slot::B]), "槽位 B");
         assert_eq!(slots(HANS, &[Slot::A, Slot::B]), "槽位 A 和 B");
@@ -1618,19 +1618,22 @@ mod tests {
     #[test]
     fn times_to_the_minute_in_china() {
         // 2026-10-18 18:31 UTC is 02:31 the next morning in Beijing.
-        assert_eq!(datetime(HANS, 1_792_348_260, 0), "2026年10月19日 02:31");
-        assert_eq!(datetime(Lang::En, 1_792_348_260, 0), "October 19, 2026, 02:31");
-        assert_eq!(clock(1_792_348_260, 0), "02:31");
+        assert_eq!(datetime(HANS, 1_792_348_260, CN), "2026年10月19日 02:31");
+        assert_eq!(datetime(Lang::En, 1_792_348_260, CN), "October 19, 2026, 02:31");
+        assert_eq!(clock(1_792_348_260, CN), "02:31");
         // Midnight in Beijing is 16:00 UTC the day before.
-        assert_eq!(clock(1_792_339_200, 0), "00:00");
-        assert_eq!(stamp(1_792_348_265, 0), "20261019-023105");
+        assert_eq!(clock(1_792_339_200, CN), "00:00");
+        assert_eq!(stamp(1_792_348_265, CN), "20261019-023105");
     }
 
     #[test]
     fn a_screenshot_is_named_as_the_system_names_its_own() {
-        assert_eq!(screenshot_name(1_792_348_265_007, 0), "Screenshot_2026-10-19-02-31-05-007_Skyward.png");
+        assert_eq!(screenshot_name(1_792_348_265_007, CN), "Screenshot_2026-10-19-02-31-05-007_Skyward.png");
         assert_eq!(screenshot_name(1_792_348_265_999, zone("UTC")), "Screenshot_2026-10-18-18-31-05-999_Skyward.png", "in the zone chosen");
     }
+
+    /// China Standard Time, which the cases below were written in.
+    const CN: usize = 27;
 
     /// Where a zone named in the tz database is in [`TIME_ZONES`].
     fn zone(name: &str) -> usize {
@@ -1658,9 +1661,9 @@ mod tests {
 
     #[test]
     fn a_time_past_the_calendar_shows_as_its_end() {
-        assert_eq!(date(HANS, i64::MAX, 0), "9999年12月31日");
+        assert_eq!(date(HANS, i64::MAX, CN), "9999年12月31日");
         assert_eq!(date(HANS, i64::MIN, zone("UTC")), "-9999年1月2日");
-        assert_eq!(date(Lang::En, i64::MAX, 0), "December 31, 9999");
+        assert_eq!(date(Lang::En, i64::MAX, CN), "December 31, 9999");
     }
 
     #[test]
@@ -1678,29 +1681,29 @@ mod tests {
         // Changed at 2026-10-19 02:31 in Beijing; listed a week later.
         let row = |kind, size, mode| FileRow { name: "x".into(), kind, size, modified: 1_792_348_260, mode, uid: 0, gid: 0 };
         let later = 1_792_348_260 + 7 * 86_400;
-        assert_eq!(file_line(HANS, &row(FileKind::Folder { items: Some(6) }, 4096, 0o040_755), later, 0), "2026/10/19  |  6 项");
-        assert_eq!(file_line(Lang::Hant, &row(FileKind::Folder { items: Some(6) }, 4096, 0o040_755), later, 0), "2026/10/19  |  6 項");
-        assert_eq!(file_line(Lang::En, &row(FileKind::Folder { items: Some(6) }, 4096, 0o040_755), later, 0), "2026/10/19  |  6 items");
-        assert_eq!(file_line(Lang::En, &row(FileKind::Folder { items: Some(1) }, 4096, 0o040_755), later, 0), "2026/10/19  |  1 item");
-        assert_eq!(file_line(HANS, &row(FileKind::Folder { items: None }, 4096, 0o040_700), later, 0), "无法读取");
-        assert_eq!(file_line(HANS, &row(FileKind::File, 26_950, 0o100_644), later, 0), "10/19  |  26.95 KB");
+        assert_eq!(file_line(HANS, &row(FileKind::Folder { items: Some(6) }, 4096, 0o040_755), later, CN), "2026/10/19  |  6 项");
+        assert_eq!(file_line(Lang::Hant, &row(FileKind::Folder { items: Some(6) }, 4096, 0o040_755), later, CN), "2026/10/19  |  6 項");
+        assert_eq!(file_line(Lang::En, &row(FileKind::Folder { items: Some(6) }, 4096, 0o040_755), later, CN), "2026/10/19  |  6 items");
+        assert_eq!(file_line(Lang::En, &row(FileKind::Folder { items: Some(1) }, 4096, 0o040_755), later, CN), "2026/10/19  |  1 item");
+        assert_eq!(file_line(HANS, &row(FileKind::Folder { items: None }, 4096, 0o040_700), later, CN), "无法读取");
+        assert_eq!(file_line(HANS, &row(FileKind::File, 26_950, 0o100_644), later, CN), "10/19  |  26.95 KB");
         let link = FileKind::Link { target: "/storage/self/primary".into(), folder: true };
-        assert_eq!(file_line(HANS, &row(link, 21, 0o120_777), later, 0), "链接到 /storage/self/primary");
-        assert_eq!(file_line(HANS, &row(FileKind::Special, 0, 0o060_600), later, 0), "10/19  |  块设备");
-        assert_eq!(file_line(Lang::En, &row(FileKind::Special, 0, 0o060_600), later, 0), "10/19  |  Block device");
+        assert_eq!(file_line(HANS, &row(link, 21, 0o120_777), later, CN), "链接到 /storage/self/primary");
+        assert_eq!(file_line(HANS, &row(FileKind::Special, 0, 0o060_600), later, CN), "10/19  |  块设备");
+        assert_eq!(file_line(Lang::En, &row(FileKind::Special, 0, 0o060_600), later, CN), "10/19  |  Block device");
     }
 
     #[test]
     fn list_dates_are_told_against_the_day_the_folder_was_read() {
         // 2026-10-19 02:31 in Beijing.
         let at = 1_792_348_260;
-        assert_eq!(file_time(at, false, at + 3600, 0), "02:31", "today: the time");
-        assert_eq!(file_time(at, true, at + 3600, 0), "02:31", "a folder today too");
-        assert_eq!(file_time(at, false, at + 86_400, 0), "10/19", "this year: a file's month and day");
-        assert_eq!(file_time(at, true, at + 86_400, 0), "2026/10/19", "this year: a folder's whole date");
-        assert_eq!(file_time(at, false, at + 90 * 86_400, 0), "2026/10/19", "another year: the whole date");
+        assert_eq!(file_time(at, false, at + 3600, CN), "02:31", "today: the time");
+        assert_eq!(file_time(at, true, at + 3600, CN), "02:31", "a folder today too");
+        assert_eq!(file_time(at, false, at + 86_400, CN), "10/19", "this year: a file's month and day");
+        assert_eq!(file_time(at, true, at + 86_400, CN), "2026/10/19", "this year: a folder's whole date");
+        assert_eq!(file_time(at, false, at + 90 * 86_400, CN), "2026/10/19", "another year: the whole date");
         // 2026-10-18 23:59 UTC is already the 19th in Beijing.
-        assert_eq!(file_time(1_792_367_940, false, at, 0), "07:59");
+        assert_eq!(file_time(1_792_367_940, false, at, CN), "07:59");
         // In London the file changed on the evening of the 18th, the day
         // before.
         assert_eq!(file_time(1_792_348_260, false, 1_792_367_940, zone("Europe/London")), "10/18");

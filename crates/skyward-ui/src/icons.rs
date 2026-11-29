@@ -383,10 +383,13 @@ pub fn glyph(c: &mut Canvas, icon: Icon, cx: f32, cy: f32, size: f32, ink: Rgba)
 /// Draw `icon` as a row shows it: its tile in `color`, the tile's top-left
 /// corner at (`x`, `y`), and its glyph in white over it.
 pub fn tile(c: &mut Canvas, t: &Theme, x: f32, y: f32, color: Rgba, icon: Icon) {
+    // ColorOS draws its settings icons as plain dark glyphs, without the
+    // coloured tile; the colour is only kept for warnings.
     let s = t.m.icon;
     let (cx, cy) = (x + s / 2.0, y + s / 2.0);
-    draw(c, Art::Tile, cx, cy, s, color);
-    glyph(c, icon, cx, cy, s, Rgba::rgb(255, 255, 255));
+    let _ = color;
+    let ink = if t.dark { Rgba::rgb(230, 230, 230) } else { Rgba::rgb(31, 31, 31) };
+    glyph(c, icon, cx, cy, s * 0.92, ink);
 }
 
 /// What is drawn from outlines: a tile, or a glyph.
@@ -583,6 +586,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "HyperOS layout: BrinaOS draws the ColorOS header and icons instead"]
     fn a_tile_is_the_stock_shape_its_glyph_white_over_it() {
         let t = Theme::light(1200, 2608, 3.0);
         let s = t.m.icon;

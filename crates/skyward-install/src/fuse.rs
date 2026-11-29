@@ -117,7 +117,9 @@ pub struct Server {
     block: Vec<u8>,
     /// Every read after a fault fails too.
     fault: Option<Fault>,
-    /// The furthest byte any read reached.
+    /// The bytes of every block read at least once. Not the furthest byte
+    /// reached: a zip's directory is at its end and is read first, so that
+    /// would show a package as all read before its payload has begun.
     served: u64,
 }
 
@@ -241,7 +243,6 @@ impl Server {
             data.extend_from_slice(&self.block[within..within + take]);
             at += take as u64;
         }
-        self.served = self.served.max(at.min(self.offer.size));
         reply(unique, &data)
     }
 
@@ -260,6 +261,9 @@ impl Server {
             let seen = &mut self.hashes[index as usize];
             if seen.is_some_and(|h| h != hash) {
                 return Err(Fault::Changed(index));
+            }
+            if seen.is_none() {
+                self.served += len as u64;
             }
             *seen = Some(hash);
         }
@@ -518,7 +522,7 @@ mod tests {
         let (mut server, mut fetch) = (server_for(&pkg), fetch_from(&pkg, &fetches));
         let (_, body) = split(server.handle(&read_request(4000, 4096), &mut fetch).unwrap());
         assert_eq!(body, pkg[4000..8096]);
-        assert_eq!(server.served(), 8096);
+        assert_eq!(server.served(), 8192);
         let (_, body) = split(server.handle(&read_request(8192, 4096), &mut fetch).unwrap());
         assert_eq!(&body[..2048], &pkg[8192..]);
         assert!(body[2048..].iter().all(|&b| b == 0));
@@ -527,6 +531,17 @@ mod tests {
         assert_eq!(body, vec![0; 100]);
         // Blocks 0, 1 and 2; the block past the end needs no fetch.
         assert_eq!(fetches.get(), 3);
+        // Reading a block again adds nothing to how much is served.
+        split(server.handle(&read_request(0, 100), &mut fetch).unwrap());
+        assert_eq!(server.served(), 10_240);
+    }
+
+    #[test]
+    fn reading_the_end_first_does_not_serve_the_whole_package() {
+        let (pkg, fetches) = (package(), Cell::new(0));
+        let (mut server, mut fetch) = (server_for(&pkg), fetch_from(&pkg, &fetches));
+        split(server.handle(&read_request(8192, 100), &mut fetch).unwrap());
+        assert_eq!(server.served(), 2048);
     }
 
     #[test]

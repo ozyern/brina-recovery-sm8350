@@ -1,5 +1,6 @@
 [device]
 codename = "lemonadep"
+aliases = ["OnePlus9Pro", "OnePlus9", "lemonade"]
 brand = "OnePlus"
 model = "OnePlus 9 Pro"
 ab = true
@@ -11,11 +12,12 @@ soc = { hans = "骁龙888", hant = "驍龍888", en = "Snapdragon 888" }
 
 # The 9 Pro's 6.7-inch 1440 by 3216 LTPO panel. The OnePlus 9 shares this
 # image with its 1080 by 2400 panel: the density is taken for the width the
-# panel reports, so both lay the pages out about 411 dp wide.
+# panel reports, so both lay the pages out 360 dp wide, as the ColorOS 17
+# pages BrinaOS Recovery copies are on the OnePlus 8T.
 [display]
 width = 1440
 height = 3216
-density = 560
+density = 640
 diagonal = 6.7
 corner_radius = 32
 status_inset = 16
@@ -30,8 +32,13 @@ load = ["haptic_feedback", "haptic", "aw8697"]
 [partitions]
 mounted = ["persist"]
 
+# The motor is the PM8350B's own (qcom-hv-haptics, force-feedback), not the
+# aw8697 of other OPlus phones: there is no /sys/class/leds/vibrator. The
+# device tree keeps preloaded waveforms; 0 is the short click. It is never
+# calibrated, so lra_frequency_hz reads 0 and the period in t_lra_us is used.
 [haptics]
-led = "/sys/class/leds/vibrator"
+click = 0
+resonance = "/sys/class/qcom-haptics/lra_frequency_hz"
 strength = { lightest = 0.4, strongest = 1.0 }
 
 [power]
@@ -43,6 +50,9 @@ rest = false
 # /vendor/firmware_mnt on the phone.
 [firmware]
 partition = "modem"
+# The battery, the charger and the USB port read through the ADSP, which
+# the system's peripheral manager starts; the recovery starts it itself.
+subsystems = ["adsp"]
 
 [backup]
 efs = ["modemst1", "modemst2", "fsg", "fsc", "persist"]

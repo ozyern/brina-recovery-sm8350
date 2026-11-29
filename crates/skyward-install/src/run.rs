@@ -590,6 +590,9 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
     // the update's state there, and unmounts it when done. The recovery
     // reads the state from it read-only again afterwards.
     let metadata = Path::new(METADATA);
+    if let Err(e) = snapshot_dirs() {
+        let _ = kmsg(&format!("install: /metadata/ota not made: {e:#}"));
+    }
     if skyward_block::mount::is_mount_point(metadata)? {
         skyward_block::mount::umount(metadata)?;
     }
@@ -676,6 +679,31 @@ fn reflash(ctx: &Context, kept: &Kept, next: Result<Slot>) {
     }));
 }
 
+/// The folders update_engine keeps snapshot state in, which Android's
+/// init makes as it boots: with /metadata/ota missing (a metadata partition
+/// formatted afresh, say) update_engine takes an earlier merge as failed
+/// and refuses the update as kDeviceCorrupted.
+fn snapshot_dirs() -> Result<()> {
+    use std::os::unix::fs::{chown, PermissionsExt};
+    let snapshots = Path::new(METADATA).join("ota/snapshots");
+    if snapshots.is_dir() {
+        return Ok(());
+    }
+    remount_metadata()?;
+    let metadata = Path::new(METADATA);
+    skyward_block::mount::remount_writable(metadata, true)?;
+    let made = (|| -> Result<()> {
+        fs::create_dir_all(&snapshots).with_context(|| format!("make {}", snapshots.display()))?;
+        for dir in [snapshots.parent().expect("ota holds snapshots"), &snapshots] {
+            fs::set_permissions(dir, fs::Permissions::from_mode(0o750))?;
+            chown(dir, Some(0), Some(1000))?;
+        }
+        Ok(())
+    })();
+    skyward_block::mount::remount_writable(metadata, false)?;
+    made
+}
+
 fn remount_metadata() -> Result<()> {
     let metadata = Path::new(METADATA);
     if !skyward_block::mount::is_mount_point(metadata)? {
@@ -695,7 +723,7 @@ fn phone(slot: Slot) -> Result<Phone> {
         _ => None,
     };
     Ok(Phone {
-        device: prop("ro.product.device").context("ro.product.device is unset")?,
+        devices: skyward_config::phone_names(prop("ro.product.device").context("ro.product.device is unset")?),
         serial: prop("ro.serialno").unwrap_or_default(),
         installed,
     })

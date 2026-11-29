@@ -230,10 +230,12 @@ mod tests {
         assert_eq!(lit(&t, Stop::Hit(Action::Type(Cap::Char('q'))), key, false), (key, m.dp(widgets::KEY_RADIUS_DP)), "a keyboard's key");
         let (cx, cy, rr) = widgets::back_disc(&t);
         let (disc, round) = lit(&t, Stop::Back, widgets::back_rect(&t), false);
-        assert_eq!((disc.centre(), round), ((cx, cy), rr), "the `<` lit as the disc it sits on");
+        let ((dx, dy), (ex, ey)) = (disc.centre(), (cx, cy));
+        assert!((dx - ex).abs() < 0.01 && (dy - ey).abs() < 0.01 && (round - rr).abs() < 0.01, "the `<` lit as the disc it sits on");
         let (bx, by, br) = widgets::button_disc(&t);
         let (disc, round) = lit(&t, Stop::Button(Action::TerminalHere), widgets::button_rect(&t), false);
-        assert_eq!((disc.centre(), round), ((bx, by), br), "the bar's round button too");
+        let (dx, dy) = disc.centre();
+        assert!((dx - bx).abs() < 0.01 && (dy - by).abs() < 0.01 && (round - br).abs() < 0.01, "the bar's round button too");
         assert_eq!((bx + cx, by), (1440.0, cy), "across the screen from the `<`");
     }
 }

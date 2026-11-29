@@ -123,8 +123,8 @@ fn text<R: Read + Seek>(zip: &mut ZipArchive<R>, name: &str) -> Result<String> {
 /// partitions could be read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Phone {
-    /// ro.product.device
-    pub device: String,
+    /// ro.product.device, then the other names the phone goes by.
+    pub devices: Vec<String>,
     /// ro.serialno
     pub serial: String,
     pub installed: Option<Build>,
@@ -147,7 +147,7 @@ pub fn check(update: &Update, phone: &Phone) -> Result<(), Refusal> {
         return Err(Refusal::NotAb(kind.to_string()));
     }
     let devices = m.get("pre-device").unwrap_or_default();
-    if !listed(&phone.device, devices) {
+    if !phone.devices.iter().any(|d| listed(d, devices)) {
         return Err(Refusal::OtherDevice(devices.to_string()));
     }
     if let Some(serials) = m.get("serialno")
@@ -209,7 +209,7 @@ METADATA_SIZE=1024
 
     fn phone() -> Phone {
         Phone {
-            device: "ishtar".into(),
+            devices: vec!["ishtar".into()],
             serial: "2674dc3e".into(),
             installed: Some(Build { timestamp: 1_778_243_655, security_patch: "2026-04-01".into() }),
         }

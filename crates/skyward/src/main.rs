@@ -50,7 +50,7 @@ mod wipe;
 mod wlan;
 
 #[derive(Parser)]
-#[command(name = "skyward", version, about = "Brina Recovery (based on Skyward)")]
+#[command(name = "skyward", version, about = "BrinaOS Recovery (based on Skyward)")]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
@@ -573,6 +573,18 @@ fn bring_up(cfg: &DeviceConfig, slot: skyward_vab::Slot, found: Result<keys::Fou
     std::fs::write(FIRMWARE_FALLBACK, "1").with_context(|| format!("write 1 to {FIRMWARE_FALLBACK}"))?;
     if let Some(firmware) = &cfg.firmware {
         mount_firmware(&firmware.partition)?;
+        for name in &firmware.subsystems {
+            // Holding the node open keeps the processor running; the
+            // recovery never lets it go.
+            let node = format!("/dev/subsys_{name}");
+            match std::fs::File::open(&node) {
+                Ok(f) => {
+                    std::mem::forget(f);
+                    skyward_sys::kmsg(&format!("{name} started"))?;
+                }
+                Err(e) => skyward_sys::kmsg(&format!("{name} not started: open {node}: {e}"))?,
+            }
+        }
     }
     for name in &cfg.partitions.mounted {
         let at = skyward_block::fstab::mount(name)?;

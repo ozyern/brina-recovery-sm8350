@@ -117,7 +117,10 @@ pub fn read(text: &str) -> Result<Script> {
                     option(program, &words).with_context(|| format!("line {number}, of the service {}", program.name))?;
                 }
                 Section::Action => script.actions.last_mut().expect("an on section has begun").commands.push(words),
-                Section::None => bail!("line {number}: {first} begins no section, and no section has begun"),
+                // init passes over such a line, as it does the C-style
+                // comment heading some OPlus scripts
+                // (/odm/etc/init/occe_create.rc on the OnePlus 9 Pro).
+                Section::None => continue,
             },
         }
     }
@@ -395,8 +398,11 @@ mod tests {
     }
 
     #[test]
-    fn a_line_outside_any_section_is_refused() {
-        assert!(read("user system\n").is_err());
+    fn a_line_outside_any_section_is_passed_over_and_broken_lines_refused() {
+        // As init does: a line no section is open for is passed over, as a
+        // C-style comment heading an OPlus script is.
+        let script = read("/**\n** Copyright\n**/\nservice a /a\n").unwrap();
+        assert_eq!(script.programs.len(), 1);
         assert!(read("service a\n").is_err(), "a service without its program");
         assert!(read("service a /a\n    user\n").is_err(), "a user line that names none");
         assert!(read("service a /a\n    setenv \"A\n").is_err(), "a quote left open");

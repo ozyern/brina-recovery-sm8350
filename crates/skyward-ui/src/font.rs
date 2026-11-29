@@ -186,6 +186,21 @@ pub const STOCK_WEIGHTS: Weights = Weights {
     display: 480.0,
 };
 
+/// ColorOS's weights in OPPO Sans 4.0, whose axis has Regular at 400: the
+/// rows, captions and values Regular, the titles Medium.
+pub const COLOROS_WEIGHTS: Weights = Weights {
+    title: 500.0,
+    heading: 400.0,
+    label: 400.0,
+    body: 400.0,
+    value: 400.0,
+    badge: 550.0,
+    status: 500.0,
+    strong: 600.0,
+    speed: 650.0,
+    display: 560.0,
+};
+
 pub struct Fonts {
     /// Large page title.
     pub title: Face,
@@ -252,7 +267,9 @@ impl Fonts {
     /// The UI typeface from `path` (face `index` of a collection) and the
     /// terminal's monospaced one from `mono`.
     pub fn load(path: impl AsRef<Path>, index: u32, mono: impl AsRef<Path>) -> Result<Self> {
-        Self::load_with(path, index, mono, &STOCK_WEIGHTS)
+        // OPPO Sans, ColorOS's typeface, is set at ColorOS's own weights.
+        let oppo = std::fs::read(path.as_ref()).map(|b| b.windows(9).any(|w| w == b"OPPO Sans" || w == b"OPPO_Sans")).unwrap_or(false);
+        Self::load_with(path, index, mono, if oppo { &COLOROS_WEIGHTS } else { &STOCK_WEIGHTS })
     }
 
     pub fn load_with(path: impl AsRef<Path>, index: u32, mono: impl AsRef<Path>, w: &Weights) -> Result<Self> {
@@ -328,6 +345,29 @@ mod tests {
         assert!(f.axes().iter().any(|(tag, ..)| tag == "wght"), "the weight axis is kept");
         for ch in "简体中文繁體中文English0123456789".chars() {
             assert!(f.body.has(ch), "the subset draws {ch:?}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod brina_measure {
+    #[test]
+    fn widths_of_the_reference_words() {
+        let Ok(path) = std::env::var("BRINA_FONT") else { return };
+        let data: &'static [u8] = Box::leak(std::fs::read(path).unwrap().into_boxed_slice());
+        let words = [
+            ("Skyward(title)", 95.0), ("About phone", 115.6), ("Settings", 73.75), ("Install", 45.0), ("OnePlus 8T(card)", 104.0),
+            ("Search features and partitions", 230.6), ("Model", 48.75), ("Screen brightness", 163.75), ("kebab", 37.5),
+            ("Brightness", 63.0), ("Recovery", 63.75), ("Skyward(hero)", 181.0), ("0.1.2", 31.0), ("OnePlus 8T(spec)", 124.0),
+            ("Processor", 58.75), ("Snapdragon® 865 Mobile Platform", 263.75),
+        ];
+        for wght in [400.0, 500.0, 600.0] {
+            let face = super::Face::new(data, 0, wght).unwrap();
+            for (w, dp) in words {
+                let text = w.split('(').next().unwrap();
+                let one = crate::canvas::Canvas::new(0, 0).text_width(&face, text, 100.0) / 100.0;
+                eprintln!("wght {wght} {w:32} -> {:.1} dp", dp / one);
+            }
         }
     }
 }

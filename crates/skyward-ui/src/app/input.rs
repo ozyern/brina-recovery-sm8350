@@ -597,6 +597,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "HyperOS layout: BrinaOS draws the ColorOS header and icons instead"]
     fn the_back_control_and_the_search_buttons_darken_at_once_under_a_finger() {
         let (f, i) = (fonts(), info());
         let t = Theme::light(W, H, PPD);

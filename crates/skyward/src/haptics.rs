@@ -294,8 +294,24 @@ fn takes_periodic(dev: &RawDevice) -> bool {
 fn resonance(file: &str) -> Result<f32> {
     let text = fs::read_to_string(file).with_context(|| format!("read {file}"))?;
     let tenths: u32 = text.split_whitespace().next().and_then(|n| n.parse().ok()).with_context(|| format!("{file} holds {text:?}"))?;
+    if tenths == 0 {
+        // A motor the phone never calibrated (the OnePlus 9 Pro's) reads 0
+        // here; the driver still says the period it drives the motor at,
+        // in microseconds, in t_lra_us beside it.
+        if let Some(hz) = period_hz(file) {
+            eprintln!("haptics: {file} says 0 Hz, using the driver's period: {hz} Hz");
+            return Ok(hz);
+        }
+    }
     ensure!(tenths > 0, "{file} says the motor swings at 0 Hz");
     Ok(tenths as f32 / 10.0)
+}
+
+/// The frequency t_lra_us, next to the resonance file, gives as a period.
+fn period_hz(file: &str) -> Option<f32> {
+    let dir = std::path::Path::new(file).parent()?;
+    let us: u32 = fs::read_to_string(dir.join("t_lra_us")).ok()?.split_whitespace().next()?.parse().ok()?;
+    (us > 0).then(|| 1_000_000.0 / us as f32)
 }
 
 /// A click as the driver loaded it: the slot the kernel keeps it in, and

@@ -262,9 +262,20 @@ pub fn publish_descriptions(wanted: &[String]) -> Result<()> {
     // The first it does not know described settles that it starts again.
     let mut unknown = false;
     for name in wanted {
-        if !skyward_binder::service::declared(&binder, name).with_context(|| format!("ask the service directory whether it knows {name} described"))? {
-            unknown = true;
-            break;
+        // A directory older than the question (the OnePlus 9 Pro's stock
+        // recovery one answers BAD_TYPE) is taken not to know it: starting
+        // it again makes it read the descriptions either way.
+        match skyward_binder::service::declared(&binder, name) {
+            Ok(true) => {}
+            Ok(false) => {
+                unknown = true;
+                break;
+            }
+            Err(e) => {
+                skyward_sys::kmsg(&format!("the service directory could not say whether it knows {name}, so it starts again: {e:#}"))?;
+                unknown = true;
+                break;
+            }
         }
     }
     if unknown || rewritten > 0 {

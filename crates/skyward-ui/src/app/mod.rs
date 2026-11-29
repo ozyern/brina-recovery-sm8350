@@ -1531,7 +1531,9 @@ impl App {
                 self.cue = None;
             }
         }
-        if self.screen() == Screen::About {
+        // BrinaOS's About page shows a still artwork card, not the moving
+        // colour field, so nothing there asks for frames.
+        if self.screen() == Screen::About && self.frame.as_ref().is_some_and(|fr| fr.hero.is_some()) {
             let look = self.theme().hero.glow;
             match &mut self.glow {
                 Some(g) if std::ptr::eq(g.look(), look) => g.advance(now),

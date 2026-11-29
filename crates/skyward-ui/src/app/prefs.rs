@@ -37,17 +37,47 @@ pub const SCREEN_OFF: [Option<u64>; 7] = [Some(15_000), Some(30_000), Some(60_00
 
 /// The time zones the clock and the times on the pages can keep, in the
 /// order their page lists them: the name, the cities it covers, and the
-/// zone's name in the tz database.
-pub const TIME_ZONES: [(Text, Text, &str); 9] = [
-    (["中国标准时间", "中國標準時間", "China Standard Time"], ["北京、上海", "北京、上海", "Beijing, Shanghai"], "Asia/Shanghai"),
-    (["香港时间", "香港時間", "Hong Kong Time"], ["香港", "香港", "Hong Kong"], "Asia/Hong_Kong"),
-    (["台北时间", "台北時間", "Taipei Time"], ["台北", "台北", "Taipei"], "Asia/Taipei"),
-    (["日本标准时间", "日本標準時間", "Japan Standard Time"], ["东京", "東京", "Tokyo"], "Asia/Tokyo"),
-    (["协调世界时", "世界標準時間", "Coordinated Universal Time"], ["UTC", "UTC", "UTC"], "UTC"),
-    (["英国时间", "英國時間", "British Time"], ["伦敦", "倫敦", "London"], "Europe/London"),
-    (["中欧时间", "中歐時間", "Central European Time"], ["柏林、巴黎", "柏林、巴黎", "Berlin, Paris"], "Europe/Berlin"),
-    (["美国东部时间", "美國東部時間", "Eastern Time"], ["纽约", "紐約", "New York"], "America/New_York"),
-    (["美国太平洋时间", "美國太平洋時間", "Pacific Time"], ["洛杉矶", "洛杉磯", "Los Angeles"], "America/Los_Angeles"),
+/// zone's name in the tz database. The first, India Standard Time, is the
+/// one kept until another is chosen; the rest go from west to east.
+pub const TIME_ZONES: [(Text, Text, &str); 38] = [
+    (["印度标准时间 (IST)", "印度標準時間 (IST)", "India Standard Time (IST)"], ["孟买、德里、加尔各答", "孟買、德里、加爾各答", "Mumbai, Delhi, Kolkata"], "Asia/Kolkata"),
+    (["夏威夷时间 (HST)", "夏威夷時間 (HST)", "Hawaii Time (HST)"], ["檀香山", "檀香山", "Honolulu"], "Pacific/Honolulu"),
+    (["阿拉斯加时间 (AKST)", "阿拉斯加時間 (AKST)", "Alaska Time (AKST)"], ["安克雷奇", "安克拉治", "Anchorage"], "America/Anchorage"),
+    (["美国太平洋时间 (PST)", "美國太平洋時間 (PST)", "Pacific Time (PST)"], ["洛杉矶、温哥华", "洛杉磯、溫哥華", "Los Angeles, Vancouver"], "America/Los_Angeles"),
+    (["美国山地时间 (MST)", "美國山地時間 (MST)", "Mountain Time (MST)"], ["丹佛", "丹佛", "Denver"], "America/Denver"),
+    (["亚利桑那时间 (MST)", "亞利桑那時間 (MST)", "Arizona Time (MST)"], ["凤凰城", "鳳凰城", "Phoenix"], "America/Phoenix"),
+    (["美国中部时间 (CST)", "美國中部時間 (CST)", "Central Time (CST)"], ["芝加哥、墨西哥城", "芝加哥、墨西哥城", "Chicago, Mexico City"], "America/Chicago"),
+    (["美国东部时间 (EST)", "美國東部時間 (EST)", "Eastern Time (EST)"], ["纽约、多伦多", "紐約、多倫多", "New York, Toronto"], "America/New_York"),
+    (["巴西利亚时间 (BRT)", "巴西利亞時間 (BRT)", "Brasília Time (BRT)"], ["圣保罗", "聖保羅", "São Paulo"], "America/Sao_Paulo"),
+    (["阿根廷时间 (ART)", "阿根廷時間 (ART)", "Argentina Time (ART)"], ["布宜诺斯艾利斯", "布宜諾斯艾利斯", "Buenos Aires"], "America/Argentina/Buenos_Aires"),
+    (["协调世界时 (UTC)", "世界標準時間 (UTC)", "Coordinated Universal Time (UTC)"], ["UTC", "UTC", "UTC"], "UTC"),
+    (["英国时间 (GMT)", "英國時間 (GMT)", "British Time (GMT)"], ["伦敦、都柏林", "倫敦、都柏林", "London, Dublin"], "Europe/London"),
+    (["西非时间 (WAT)", "西非時間 (WAT)", "West Africa Time (WAT)"], ["拉各斯", "拉哥斯", "Lagos"], "Africa/Lagos"),
+    (["中欧时间 (CET)", "中歐時間 (CET)", "Central European Time (CET)"], ["柏林、巴黎、罗马", "柏林、巴黎、羅馬", "Berlin, Paris, Rome"], "Europe/Berlin"),
+    (["东欧时间 (EET)", "東歐時間 (EET)", "Eastern European Time (EET)"], ["雅典、基辅", "雅典、基輔", "Athens, Kyiv"], "Europe/Athens"),
+    (["埃及时间 (EET)", "埃及時間 (EET)", "Egypt Time (EET)"], ["开罗", "開羅", "Cairo"], "Africa/Cairo"),
+    (["南非标准时间 (SAST)", "南非標準時間 (SAST)", "South Africa Time (SAST)"], ["约翰内斯堡", "約翰尼斯堡", "Johannesburg"], "Africa/Johannesburg"),
+    (["土耳其时间 (TRT)", "土耳其時間 (TRT)", "Turkey Time (TRT)"], ["伊斯坦布尔", "伊斯坦堡", "Istanbul"], "Europe/Istanbul"),
+    (["莫斯科时间 (MSK)", "莫斯科時間 (MSK)", "Moscow Time (MSK)"], ["莫斯科", "莫斯科", "Moscow"], "Europe/Moscow"),
+    (["阿拉伯标准时间 (AST)", "阿拉伯標準時間 (AST)", "Arabia Standard Time (AST)"], ["利雅得、多哈", "利雅德、多哈", "Riyadh, Doha"], "Asia/Riyadh"),
+    (["海湾标准时间 (GST)", "海灣標準時間 (GST)", "Gulf Standard Time (GST)"], ["迪拜、阿布扎比", "杜拜、阿布達比", "Dubai, Abu Dhabi"], "Asia/Dubai"),
+    (["巴基斯坦时间 (PKT)", "巴基斯坦時間 (PKT)", "Pakistan Time (PKT)"], ["卡拉奇、拉合尔", "喀拉蚩、拉合爾", "Karachi, Lahore"], "Asia/Karachi"),
+    (["斯里兰卡时间 (IST)", "斯里蘭卡時間 (IST)", "Sri Lanka Time (IST)"], ["科伦坡", "可倫坡", "Colombo"], "Asia/Colombo"),
+    (["尼泊尔时间 (NPT)", "尼泊爾時間 (NPT)", "Nepal Time (NPT)"], ["加德满都", "加德滿都", "Kathmandu"], "Asia/Kathmandu"),
+    (["孟加拉时间 (BST)", "孟加拉時間 (BST)", "Bangladesh Time (BST)"], ["达卡", "達卡", "Dhaka"], "Asia/Dhaka"),
+    (["印度支那时间 (ICT)", "印度支那時間 (ICT)", "Indochina Time (ICT)"], ["曼谷、河内", "曼谷、河內", "Bangkok, Hanoi"], "Asia/Bangkok"),
+    (["印尼西部时间 (WIB)", "印尼西部時間 (WIB)", "Western Indonesia Time (WIB)"], ["雅加达", "雅加達", "Jakarta"], "Asia/Jakarta"),
+    (["中国标准时间 (CST)", "中國標準時間 (CST)", "China Standard Time (CST)"], ["北京、上海", "北京、上海", "Beijing, Shanghai"], "Asia/Shanghai"),
+    (["香港时间 (HKT)", "香港時間 (HKT)", "Hong Kong Time (HKT)"], ["香港", "香港", "Hong Kong"], "Asia/Hong_Kong"),
+    (["台北时间 (CST)", "台北時間 (CST)", "Taipei Time (CST)"], ["台北", "台北", "Taipei"], "Asia/Taipei"),
+    (["新加坡时间 (SGT)", "新加坡時間 (SGT)", "Singapore Time (SGT)"], ["新加坡、吉隆坡", "新加坡、吉隆坡", "Singapore, Kuala Lumpur"], "Asia/Singapore"),
+    (["菲律宾时间 (PHT)", "菲律賓時間 (PHT)", "Philippine Time (PHT)"], ["马尼拉", "馬尼拉", "Manila"], "Asia/Manila"),
+    (["澳大利亚西部时间 (AWST)", "澳洲西部時間 (AWST)", "Australian Western Time (AWST)"], ["珀斯", "伯斯", "Perth"], "Australia/Perth"),
+    (["日本标准时间 (JST)", "日本標準時間 (JST)", "Japan Standard Time (JST)"], ["东京", "東京", "Tokyo"], "Asia/Tokyo"),
+    (["韩国标准时间 (KST)", "韓國標準時間 (KST)", "Korea Standard Time (KST)"], ["首尔", "首爾", "Seoul"], "Asia/Seoul"),
+    (["澳大利亚中部时间 (ACST)", "澳洲中部時間 (ACST)", "Australian Central Time (ACST)"], ["阿德莱德", "阿德雷德", "Adelaide"], "Australia/Adelaide"),
+    (["澳大利亚东部时间 (AEST)", "澳洲東部時間 (AEST)", "Australian Eastern Time (AEST)"], ["悉尼、墨尔本", "雪梨、墨爾本", "Sydney, Melbourne"], "Australia/Sydney"),
+    (["新西兰时间 (NZST)", "紐西蘭時間 (NZST)", "New Zealand Time (NZST)"], ["奥克兰", "奧克蘭", "Auckland"], "Pacific/Auckland"),
 ];
 
 impl App {
@@ -146,7 +176,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Brina Recovery offers English alone"]
+    #[ignore = "BrinaOS Recovery offers English alone"]
     fn the_language_chosen_is_spoken_on_every_page() {
         let (f, i) = (fonts(), info());
         let mut app = opened(Screen::Settings, &f, &i);

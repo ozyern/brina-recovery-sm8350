@@ -22,7 +22,10 @@ use std::time::{Duration, Instant};
 const RESTART_DELAY: Duration = Duration::from_secs(1);
 
 /// How long a program gets to become what it says it will be.
-const READY_TIMEOUT: Duration = Duration::from_secs(20);
+// Short: the recovery's first frame waits for these, and the OnePlus 9
+// Pro's panel (a replacement LCD at least) stays dark for good when the
+// first commit comes about 30 s after the kernel starts.
+const READY_TIMEOUT: Duration = Duration::from_secs(4);
 const READY_POLL: Duration = Duration::from_millis(100);
 
 /// Where the kernel says the highest capability it knows.

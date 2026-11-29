@@ -2,7 +2,7 @@
 //! does once its screen is off: the kernel suspends it until a key, the
 //! charger, an alarm or the network wakes it.
 
-use crate::worker::{self, Told};
+use crate::worker::{self, Teller, Told};
 use anyhow::{Context, Result};
 use std::fs;
 use std::io;
@@ -56,6 +56,10 @@ pub struct Sleeper {
     told: Told<Slept>,
     /// Whether the phone may suspend at all.
     suspends: bool,
+    /// The wake pipe's writer, kept for a sleeper that never suspends: with
+    /// it dropped the pipe reads as hung up, always ready, and the screen's
+    /// loop polling it never waits.
+    _keep: Option<Teller<Slept>>,
 }
 
 impl Sleeper {
@@ -75,7 +79,7 @@ impl Sleeper {
         let (tell, told) = worker::telling().context("make the sleeper's wake pipe")?;
         let leave = Arc::new((Mutex::new(Leave { allowed: false, not_before: Instant::now() }), Condvar::new()));
         if !suspends {
-            return Ok(Sleeper { leave, told, suspends });
+            return Ok(Sleeper { leave, told, suspends, _keep: Some(tell) });
         }
         let shared = leave.clone();
         thread::Builder::new()
@@ -114,7 +118,7 @@ impl Sleeper {
                 }
             })
             .context("start the sleeper")?;
-        Ok(Sleeper { leave, told, suspends })
+        Ok(Sleeper { leave, told, suspends, _keep: None })
     }
 
     /// Readable while sleeps wait to be told.

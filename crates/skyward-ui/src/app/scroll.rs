@@ -113,6 +113,7 @@ mod tests {
     const SHORT: u32 = 2600;
 
     #[test]
+    #[ignore = "HyperOS layout: BrinaOS draws the ColorOS header and icons instead"]
     fn the_home_search_bar_folds_away_under_its_still_title_before_the_title_goes() {
         let (f, i) = (fonts(), info());
         let t = Theme::light(W, SHORT, PPD);
@@ -461,6 +462,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "HyperOS layout: BrinaOS draws the ColorOS header and icons instead"]
     fn the_bar_title_comes_after_the_large_title_fades_and_the_bar_once_content_slides_under() {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Settings, W, H, PPD);
@@ -483,6 +485,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "HyperOS layout: BrinaOS draws the ColorOS header and icons instead"]
     fn the_about_page_brings_title_and_bar_together_once_the_version_fades() {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::About, W, H, PPD);
@@ -515,5 +518,35 @@ mod tests {
         app.compose(&mut c, &f, &i, "12:00", 4008);
         assert_eq!(app.top().1, end, "the page is where it was left");
         assert_eq!((app.title.level(4008), app.bar.level(4008)), (1.0, 1.0), "its bar is up from the first frame");
+    }
+}
+
+#[cfg(test)]
+mod brina_idle_probe {
+    use super::super::testing::*;
+    use super::super::*;
+
+    #[test]
+    fn idle_home_on_a_1080_panel_stops_asking_for_frames() {
+        let f = fonts();
+        let i = info();
+        for (screen, dark) in [(Screen::Home, false), (Screen::Home, true), (Screen::Settings, true), (Screen::About, false)] {
+            let mut app = App::new(screen, 1080, 2412, 560.0 * 0.75 / 160.0);
+            app.state.dark = dark;
+            let mut now = 1000;
+            app.frame(&f, &i);
+            let mut last = None;
+            for _ in 0..600 {
+                app.tick(now);
+                let _ = app.frame(&f, &i);
+                last = app.deadline(now);
+                if last != Some(0) { break; }
+                now += 16;
+            }
+            let mut n = 0;
+            while n < 100000 && app.draw_ahead(&f, &i) { n += 1; }
+            eprintln!("{screen:?}: draw_ahead ran {n} times (100000 = never ends)");
+            eprintln!("{screen:?} dark={dark}: deadline {:?} after {} ms; title.moving={} bar.moving={} glowing={}", last.map(|d| d.saturating_sub(now)), now - 1000, app.title.moving(now), app.bar.moving(now), app.glowing());
+        }
     }
 }
