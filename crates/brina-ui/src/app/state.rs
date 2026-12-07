@@ -188,7 +188,8 @@ impl Default for State {
         State {
             lang: Lang::En,
             language_chosen: false,
-            dark: false,
+            // Brina starts in dark mode until the theme is chosen.
+            dark: true,
             brightness: SLIDER_START,
             // Two minutes.
             screen_off: 3,

@@ -784,20 +784,16 @@ mod tests {
     }
 
     #[test]
-    fn the_home_card_tells_of_a_battery_too_low_to_install_on() {
+    fn the_home_card_warns_of_no_battery_level_since_any_installs() {
         let f = fonts();
-        // Where the first row under the card starts: the card is that much
-        // taller with a notice in it.
         let under = |i: &DeviceInfo| {
             let mut app = App::new(Screen::Home, W, H, PPD);
             app.frame(&f, i).hits.iter().find(|h| h.action == Action::Open(Screen::Install)).expect("an install row").rect.y
         };
         let plain = under(&info());
-        assert!(under(&DeviceInfo { battery: Some(battery_at(19, Charge::Discharging)), ..info() }) > plain, "short of 20% unplugged");
-        assert_eq!(under(&DeviceInfo { battery: Some(battery_at(20, Charge::Discharging)), ..info() }), plain);
-        assert!(under(&DeviceInfo { battery: Some(battery_at(14, Charge::Charging)), ..info() }) > plain, "short of 15% charging");
-        assert_eq!(under(&DeviceInfo { battery: Some(battery_at(16, Charge::Charging)), ..info() }), plain);
-        let (title, note) = fmt::battery_low(Lang::En, 14, true);
+        for (level, charge) in [(1, Charge::Discharging), (14, Charge::Charging), (19, Charge::Discharging)] {
+            assert_eq!(under(&DeviceInfo { battery: Some(battery_at(level, charge)), ..info() }), plain, "{level}%");
+        }
     }
 
     #[test]
@@ -863,6 +859,8 @@ mod tests {
         let t = Theme::light(W, H, PPD);
         let m = t.m;
         let mut app = App::new(Screen::Home, W, H, PPD);
+        // Drawn in the light theme, whose colours it checks.
+        app.state.dark = false;
         let mut screen = Canvas::new(W, H);
         // The bar's top along a column through it, clear of the title and
         // the placeholder: the first row in the field's grey.

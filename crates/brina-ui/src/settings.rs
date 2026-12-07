@@ -415,14 +415,14 @@ mod tests {
     #[test]
     fn settings_that_failed_to_be_written_wait_for_the_next_change() {
         let mut keeper = Keeper::new(&Kept::Nothing);
-        let dark = Settings { dark: true, ..Settings::default() };
-        keeper.due(dark.clone(), 0);
-        assert_eq!(keeper.due(dark.clone(), 2_000), Some(dark.clone()), "an empty file takes what the pages show");
+        let light = Settings { dark: false, ..Settings::default() };
+        keeper.due(light.clone(), 0);
+        assert_eq!(keeper.due(light.clone(), 2_000), Some(light.clone()), "an empty file takes what the pages show");
         keeper.failed();
-        assert_eq!(keeper.due(dark.clone(), 60_000), None, "not tried at every look");
-        let light = Settings::default();
-        keeper.due(light.clone(), 61_000);
-        assert_eq!(keeper.due(light.clone(), 63_000), Some(light));
+        assert_eq!(keeper.due(light.clone(), 60_000), None, "not tried at every look");
+        let dark = Settings::default();
+        keeper.due(dark.clone(), 61_000);
+        assert_eq!(keeper.due(dark.clone(), 63_000), Some(dark));
     }
 
     #[test]

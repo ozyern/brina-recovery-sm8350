@@ -30,6 +30,7 @@ target/release/brina-pack recovery --stock base-boot-lz4.img \
   --font resources/fonts/MiSansVF.ttf \
   --mono resources/fonts/KirkMono-Regular.ttf \
   --mono-license resources/fonts/KirkMono-OFL.txt \
+  --add brina/hero.png=resources/brinaos-hero.png \
   --partition boot --out BrinaRecovery-lemonadep.img
 ```
 
@@ -37,6 +38,9 @@ For a ROM signed with its own key (a port signed with AOSP's testkey, say), add
 `--trust path/to/testkey.x509.pem`. Otherwise update_engine writes the whole
 package, then fails it on the payload signature, and "Verify zip signatures"
 refuses it too. Both read the ramdisk's `otacerts.zip`, which `--trust` adds to.
+
+The About card shows `brina/hero.png` (the BrinaOS card picture from BrinaOS's
+`BrinaOSOtaCard` overlay, 984 by 840) and goes without when it is left out.
 
 Touch firmware the kernel asks for before any partition is mounted can go in the
 ramdisk with `--add PATH=FILE`. For example, the Synaptics S3908 of some panels:

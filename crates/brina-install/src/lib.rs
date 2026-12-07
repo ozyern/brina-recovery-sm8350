@@ -25,7 +25,7 @@ mod run;
 pub use image::{ImageKind, Ramdisk};
 #[cfg(target_os = "android")]
 pub use run::{Detach, Installer};
-use brina_info::{Battery, Charge};
+use brina_info::Battery;
 use brina_vab::{Slot, SnapshotState};
 
 /// The least charge to install on, without and with a charger, as
@@ -42,12 +42,12 @@ pub fn least_charge(charging: bool) -> u8 {
     }
 }
 
-/// Why `battery` holds too little charge to install on, if it does. A
-/// charger is in while the battery charges, is full, or is held from
-/// charging.
-pub fn battery_refusal(battery: &Battery) -> Option<Refusal> {
-    let charging = matches!(battery.charge, Charge::Charging | Charge::Full | Charge::NotCharging);
-    (battery.level < least_charge(charging)).then_some(Refusal::Battery { level: battery.level, charging })
+/// Why `battery` holds too little charge to install on, if it does. Brina
+/// installs at any charge: the one who installs decides, as in custom
+/// recoveries, so nothing is refused and the home page warns of nothing.
+/// Kept, with `least_charge`, so a build can bring the check back.
+pub fn battery_refusal(_battery: &Battery) -> Option<Refusal> {
+    None
 }
 
 /// Where the installer keeps what update_engine wrote while it last

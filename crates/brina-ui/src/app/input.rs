@@ -533,6 +533,8 @@ mod tests {
         let (f, i) = (fonts(), info());
         let t = Theme::light(W, H, PPD);
         let mut app = App::new(Screen::Home, W, H, PPD);
+        // Drawn in the light theme, whose colours it checks.
+        app.state.dark = false;
         let mut c = Canvas::new(W, H);
         let row = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::Open(Screen::Backup)).expect("on the home page").rect;
         // The card between the row's words and its arrow.
@@ -582,6 +584,8 @@ mod tests {
         let (f, i) = (fonts(), info());
         let t = Theme::light(W, H, PPD);
         let mut app = App::new(Screen::Settings, W, H, PPD);
+        // Drawn in the light theme, whose colours it checks.
+        app.state.dark = false;
         let mut c = Canvas::new(W, H);
         let row = app.frame(&f, &i).hits.iter().find(|h| h.action == Action::Toggle(Switch::Vibrate)).expect("on the settings page").rect;
         let (x, y) = (W as f32 * 0.6, row.y + row.h / 2.0);
