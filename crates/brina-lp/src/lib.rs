@@ -463,3 +463,94 @@ fn parse_metadata(geometry: &Geometry, buf: &[u8], slot: Option<u32>) -> Result<
         damaged: Vec::new(),
     })
 }
+
+/// Put each partition of the slot `suffix` names ("_a" or "_b") that sits
+/// in a group of another slot, or in the default group, into the group of
+/// its own slot, in every metadata copy in super, where super has one
+/// group named for that slot. Returns the partitions moved, by name.
+///
+/// update_engine readies the slot it installs to by dropping that slot's
+/// group with all in it, then adding the package's partitions. A partition
+/// of that slot left in another group (fastbootd's create-logical-partition
+/// puts them in "default") survives, and adding the package's partition of
+/// the same name fails as a duplicate: error 7, "couldn't open a
+/// partition". Only the group index changes, so where every partition lies
+/// stays as it was; a copy that does not read whole is left alone.
+pub fn regroup(super_dev: &Path, suffix: &str) -> Result<Vec<String>> {
+    use std::fs::OpenOptions;
+    let file = OpenOptions::new().read(true).write(true).open(super_dev).with_context(|| format!("open {}", super_dev.display()))?;
+    let mut block = vec![0u8; GEOMETRY_SIZE as usize];
+    file.read_exact_at(&mut block, RESERVED_BYTES).with_context(|| format!("read the geometry of {}", super_dev.display()))?;
+    let geometry = match Geometry::parse(&block) {
+        Ok(g) => g,
+        Err(_) => {
+            file.read_exact_at(&mut block, RESERVED_BYTES + GEOMETRY_SIZE)?;
+            Geometry::parse(&block).context("both geometry copies are damaged")?
+        }
+    };
+    let mut moved = Vec::new();
+    for slot in 0..geometry.metadata_slot_count {
+        for offset in [geometry.primary_offset(slot), geometry.backup_offset(slot)] {
+            let mut copy = vec![0u8; geometry.metadata_max_size as usize];
+            file.read_exact_at(&mut copy, offset).with_context(|| format!("read the metadata at {offset}"))?;
+            if parse_metadata(&geometry, &copy, None).is_err() {
+                continue;
+            }
+            let names = regroup_copy(&mut copy, suffix)?;
+            if names.is_empty() {
+                continue;
+            }
+            ensure!(parse_metadata(&geometry, &copy, None).is_ok(), "the regrouped metadata does not read back");
+            file.write_all_at(&copy, offset).with_context(|| format!("write the metadata at {offset}"))?;
+            for name in names {
+                if !moved.contains(&name) {
+                    moved.push(name);
+                }
+            }
+        }
+    }
+    if !moved.is_empty() {
+        file.sync_all().with_context(|| format!("sync {}", super_dev.display()))?;
+    }
+    Ok(moved)
+}
+
+/// Regroup one metadata copy in place, summing it anew; see [`regroup`].
+fn regroup_copy(copy: &mut [u8], suffix: &str) -> Result<Vec<String>> {
+    let mut header = RawHeader::new_zeroed();
+    header.as_mut_bytes()[..HEADER_V1_0_SIZE].copy_from_slice(&copy[..HEADER_V1_0_SIZE]);
+    let header_size = header.header_size.get() as usize;
+    header.as_mut_bytes()[HEADER_V1_0_SIZE..header_size].copy_from_slice(&copy[HEADER_V1_0_SIZE..header_size]);
+    let tables_size = header.tables_size.get() as usize;
+    let tables = &mut copy[header_size..header_size + tables_size];
+
+    let groups: Vec<RawGroup> = header.groups.entries(tables);
+    let group_names = groups.iter().map(|g| name(&g.name)).collect::<Result<Vec<_>>>()?;
+    let own: Vec<usize> = (0..groups.len())
+        .filter(|&i| groups[i].flags.get() & GROUP_SLOT_SUFFIXED == 0 && group_names[i].ends_with(suffix))
+        .collect();
+    let [target] = own[..] else { return Ok(Vec::new()) };
+
+    let (offset, entry) = (header.partitions.offset.get() as usize, header.partitions.entry_size.get() as usize);
+    let mut moved = Vec::new();
+    for i in 0..header.partitions.num_entries.get() as usize {
+        let at = offset + i * entry;
+        let mut p = RawPartition::read_from_bytes(&tables[at..at + size_of::<RawPartition>()]).expect("slice has the entry's size");
+        let pname = name(&p.name)?;
+        let group = p.group_index.get() as usize;
+        if p.attributes.get() & ATTR_SLOT_SUFFIXED != 0 || !pname.ends_with(suffix) || group == target {
+            continue;
+        }
+        p.group_index.set(target as u32);
+        tables[at..at + size_of::<RawPartition>()].copy_from_slice(p.as_bytes());
+        moved.push(pname);
+    }
+    if moved.is_empty() {
+        return Ok(moved);
+    }
+    header.tables_checksum = sha256(tables);
+    header.header_checksum = [0; 32];
+    header.header_checksum = sha256(&header.as_bytes()[..header_size]);
+    copy[..header_size].copy_from_slice(&header.as_bytes()[..header_size]);
+    Ok(moved)
+}

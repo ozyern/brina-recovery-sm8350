@@ -425,6 +425,7 @@ dependencies = [
  "brina-bootimg",
  "brina-config",
  "brina-info",
+ "brina-lp",
  "brina-sys",
  "brina-systems",
  "brina-vab",

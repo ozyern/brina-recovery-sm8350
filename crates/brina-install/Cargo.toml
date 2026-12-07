@@ -20,6 +20,7 @@ sha2 = { version = "0.10.9", features = ["oid"] }
 brina-block = { path = "../brina-block" }
 brina-config = { path = "../brina-config" }
 brina-info = { path = "../brina-info" }
+brina-lp = { path = "../brina-lp" }
 brina-sys = { path = "../brina-sys" }
 brina-systems = { path = "../brina-systems" }
 brina-vab = { path = "../brina-vab" }

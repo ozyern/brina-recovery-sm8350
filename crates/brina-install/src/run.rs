@@ -596,6 +596,7 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
     if brina_block::mount::is_mount_point(metadata)? {
         brina_block::mount::umount(metadata)?;
     }
+    regroup_target(slot.other().suffix());
     let code = apply(ctx, mount, update);
     if let Err(e) = remount_metadata() {
         let _ = kmsg(&format!("install: /metadata not mounted again: {e:#}"));
@@ -677,6 +678,25 @@ fn reflash(ctx: &Context, kept: &Kept, next: Result<Slot>) {
         Ok(()) => Reflash::Written(slots),
         Err(e) => Reflash::Failed(format!("{e:#}")),
     }));
+}
+
+/// Put the partitions of the slot about to be installed to back in that
+/// slot's group of super, where something (fastbootd's
+/// create-logical-partition, say) left them in another. update_engine drops
+/// only that group's partitions before adding the package's, so one left
+/// outside it is added twice and the install fails with error 7. A failure
+/// here is only logged: update_engine then says what is wrong.
+fn regroup_target(suffix: &str) {
+    let path = Path::new(brina_block::BY_NAME).join("super");
+    if !path.exists() {
+        return;
+    }
+    let line = match brina_lp::regroup(&path, suffix) {
+        Ok(moved) if moved.is_empty() => return,
+        Ok(moved) => format!("install: moved {} into their slot's group of super: {}", moved.len(), moved.join(" ")),
+        Err(e) => format!("install: could not regroup super for {suffix}: {e:#}"),
+    };
+    let _ = kmsg(&line);
 }
 
 /// The folders update_engine keeps snapshot state in, which Android's
