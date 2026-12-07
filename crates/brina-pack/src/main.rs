@@ -76,6 +76,19 @@ enum Cmd {
         /// phones whose recovery is the boot image's ramdisk.
         #[arg(long, default_value = "recovery")]
         partition: String,
+        /// The certificate (PEM) of a key whose packages the recovery takes
+        /// besides those of the stock keys, such as the testkey a ported ROM
+        /// is signed with. It goes into the ramdisk's otacerts.zip, which
+        /// update_engine checks a payload's signature against once it has
+        /// written it, and which "Verify zip signatures" reads.
+        #[arg(long = "trust", value_name = "CERT")]
+        trust: Vec<PathBuf>,
+        /// A file to add to the ramdisk, as PATH=FILE: PATH in the ramdisk,
+        /// FILE on this computer. Firmware a driver asks for before any
+        /// partition is mounted goes under lib/firmware, where the kernel
+        /// looks first.
+        #[arg(long = "add", value_name = "PATH=FILE")]
+        add: Vec<String>,
         #[arg(long)]
         out: PathBuf,
     },
@@ -133,7 +146,7 @@ fn main() -> Result<()> {
             img.kernel = BootImage::read(&kernel)?.kernel;
             write(&out, &img, &img.to_bytes()?)
         }
-        Cmd::Recovery { stock, binary, system_init, config, font, mono, mono_license, size, partition, out } => {
+        Cmd::Recovery { stock, binary, system_init, config, font, mono, mono_license, size, partition, trust, add, out } => {
             let cfg = brina_config::DeviceConfig::load(&config)?;
             let size = match size.or(cfg.device.partition_size) {
                 Some(size) => usize::try_from(size).context("partition size")?,
@@ -171,6 +184,27 @@ fn main() -> Result<()> {
                 rd.add(paths::TASK_PROFILES, 0o644, TASK_PROFILES.to_vec())?;
             }
             rd.add(paths::MTP_RC, 0o644, MTP_RC.to_vec())?;
+            if !trust.is_empty() {
+                let mut certs = Vec::new();
+                for p in &trust {
+                    let pem = read(p)?;
+                    ensure!(pem.starts_with(b"-----BEGIN CERTIFICATE-----"), "{} is not a PEM certificate", p.display());
+                    certs.push((cert_name(p)?, pem));
+                }
+                match rd.find(OTACERTS) {
+                    Some(e) => {
+                        let zip = trusting(&e.data, &certs)?;
+                        rd.replace(OTACERTS, zip)?;
+                    }
+                    None => rd.add(OTACERTS, 0o644, trusting(&[], &certs)?)?,
+                }
+            }
+            for spec in &add {
+                let (path, file) = spec.split_once('=').with_context(|| format!("--add {spec}: give PATH=FILE"))?;
+                let path = path.trim_start_matches('/');
+                ensure!(!path.is_empty() && !path.split('/').any(|p| p.is_empty() || p == ".."), "--add {spec}: {path} is not a path in the ramdisk");
+                rd.add(path, 0o644, read(&PathBuf::from(file))?)?;
+            }
             // On an unlocked device adbd keeps root when ro.secure is 0 and
             // lets any computer in without authorization when ro.adb.secure is
             // 0; init lets a later line of a property file override an earlier
@@ -270,6 +304,49 @@ const TASK_PROFILES: &[u8] = include_bytes!("task_profiles.json");
 /// The init rules that give the USB port file transfer beside adb, which a
 /// stock recovery does not offer.
 const MTP_RC: &[u8] = include_bytes!("mtp.rc");
+
+/// The keys a recovery takes packages of, as the certificates in this zip.
+const OTACERTS: &str = "system/etc/security/otacerts.zip";
+
+/// The name a certificate goes by in otacerts.zip: recovery and Brina only
+/// read the entries whose names end in `.x509.pem`.
+fn cert_name(p: &Path) -> Result<String> {
+    let name = p.file_name().and_then(|n| n.to_str()).with_context(|| format!("{} has no file name", p.display()))?;
+    let stem = name.strip_suffix(".x509.pem").or_else(|| name.strip_suffix(".pem")).unwrap_or(name);
+    Ok(format!("{stem}.x509.pem"))
+}
+
+/// otacerts.zip (`zip`, or none when empty) with the certificates in
+/// `certs` too, each stored under its name. A certificate it already holds
+/// is not added again, so building on an image made this way keeps one copy.
+fn trusting(zip: &[u8], certs: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
+    use zip::write::SimpleFileOptions;
+    let stored = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let mut held: Vec<(String, Vec<u8>)> = Vec::new();
+    if !zip.is_empty() {
+        let mut old = zip::ZipArchive::new(std::io::Cursor::new(zip)).context("read otacerts.zip")?;
+        for i in 0..old.len() {
+            let mut e = old.by_index(i).context("read otacerts.zip")?;
+            let name = e.name().to_string();
+            let mut data = Vec::new();
+            e.read_to_end(&mut data).with_context(|| format!("read {name} in otacerts.zip"))?;
+            held.push((name, data));
+        }
+    }
+    for (name, pem) in certs {
+        if held.iter().any(|(_, data)| data == pem) {
+            continue;
+        }
+        ensure!(!held.iter().any(|(n, _)| n == name), "otacerts.zip already holds another {name}");
+        held.push((name.clone(), pem.clone()));
+    }
+    for (name, data) in &held {
+        out.start_file(name.as_str(), stored).with_context(|| format!("write {name} to otacerts.zip"))?;
+        out.write_all(data)?;
+    }
+    Ok(out.finish().context("write otacerts.zip")?.into_inner())
+}
 
 /// A property file without the lines that set any of `names`.
 fn without(props: &[u8], names: &[&str]) -> Vec<u8> {
@@ -391,5 +468,29 @@ ro.vendor.build.security_patch=2026-10-01\nro.vendor.build.security_patch_level=
         assert_eq!(out, b"a=1\n");
         let kept = without(b"a=1\nb=2", &BUILD_VERSION);
         assert_eq!(kept, b"a=1\nb=2");
+    }
+
+    fn names(zip: &[u8]) -> Vec<String> {
+        let z = zip::ZipArchive::new(std::io::Cursor::new(zip)).unwrap();
+        z.file_names().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn a_trusted_certificate_joins_the_stock_ones_once() {
+        let stock = trusting(&[], &[("oem.x509.pem".into(), b"OEM".to_vec())]).unwrap();
+        let test = ("testkey.x509.pem".to_string(), b"TEST".to_vec());
+        let once = trusting(&stock, &[test.clone()]).unwrap();
+        let mut got = names(&once);
+        got.sort();
+        assert_eq!(got, ["oem.x509.pem", "testkey.x509.pem"]);
+        let twice = trusting(&once, &[test]).unwrap();
+        assert_eq!(names(&twice).len(), 2, "a certificate already there is not added again");
+        assert!(trusting(&once, &[("testkey.x509.pem".into(), b"OTHER".to_vec())]).is_err());
+    }
+
+    #[test]
+    fn a_certificate_is_named_as_recovery_reads_them() {
+        assert_eq!(cert_name(Path::new("/k/testkey.x509.pem")).unwrap(), "testkey.x509.pem");
+        assert_eq!(cert_name(Path::new("brina.pem")).unwrap(), "brina.x509.pem");
     }
 }

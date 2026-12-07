@@ -33,8 +33,20 @@ target/release/brina-pack recovery --stock base-boot-lz4.img \
   --partition boot --out BrinaRecovery-lemonadep.img
 ```
 
-Test with `fastboot boot BrinaRecovery-lemonadep.img`, or flash it to the current
-slot's `boot` and `adb reboot recovery`. Keep your previous boot image to flash back.
+For a ROM signed with its own key (a port signed with AOSP's testkey, say), add
+`--trust path/to/testkey.x509.pem`. Otherwise update_engine writes the whole
+package, then fails it on the payload signature, and "Verify zip signatures"
+refuses it too. Both read the ramdisk's `otacerts.zip`, which `--trust` adds to.
+
+Touch firmware the kernel asks for before any partition is mounted can go in the
+ramdisk with `--add PATH=FILE`. For example, the Synaptics S3908 of some panels:
+`--add lib/firmware/tp/19815/FW_S3908_SAMSUNG.img=odm/firmware/tp/19815/FW_S3908_SAMSUNG.img`
+and the same for `LIMIT_S3908_SAMSUNG.img`.
+
+Flash it to the current slot's `boot` and `adb reboot recovery`. Keep your previous
+boot image to flash back. `fastboot boot` starts Android, not Brina: the bootloader
+passes `androidboot.force_normal_boot=1` whenever it is not starting recovery, and
+the stock init follows it.
 
 ---
 
