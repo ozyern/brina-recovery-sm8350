@@ -30,10 +30,22 @@ fn the_slot_installed_to_gets_its_partitions_back_in_its_group() {
         }
     }
     let after = read(&path, 0).unwrap();
-    assert_eq!(group(&after, "system_a"), "default", "the slot running is left alone");
+    assert_eq!(group(&after, "system_a"), "default", "only the slot asked for");
     for (b, a) in before.partitions.iter().zip(&after.partitions) {
         assert_eq!((&b.name, &b.extents, b.attributes), (&a.name, &a.extents, a.attributes), "only groups change");
     }
     assert!(regroup(&path, "_b").unwrap().is_empty(), "done once");
+
+    // update_engine renames the running slot's partitions for the other,
+    // keeping their groups, so the running slot's need theirs too.
+    assert_eq!(regroup(&path, "_a").unwrap().len(), 15);
+    for slot in 0..3 {
+        let after = read(&path, slot).unwrap();
+        assert!(after.damaged.is_empty());
+        for p in &after.partitions {
+            let own = if p.name.ends_with("_a") { "qti_dynamic_partitions_a" } else { "qti_dynamic_partitions_b" };
+            assert_eq!(after.groups[p.group].name, own, "slot {slot}: {}", p.name);
+        }
+    }
     std::fs::remove_file(path).unwrap();
 }

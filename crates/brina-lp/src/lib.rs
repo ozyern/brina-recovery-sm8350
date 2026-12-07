@@ -469,12 +469,13 @@ fn parse_metadata(geometry: &Geometry, buf: &[u8], slot: Option<u32>) -> Result<
 /// its own slot, in every metadata copy in super, where super has one
 /// group named for that slot. Returns the partitions moved, by name.
 ///
-/// update_engine readies the slot it installs to by dropping that slot's
-/// group with all in it, then adding the package's partitions. A partition
-/// of that slot left in another group (fastbootd's create-logical-partition
-/// puts them in "default") survives, and adding the package's partition of
-/// the same name fails as a duplicate: error 7, "couldn't open a
-/// partition". Only the group index changes, so where every partition lies
+/// update_engine makes the slot it installs to from the running slot's
+/// metadata, its partitions and groups renamed for that slot, then drops
+/// that slot's group with all in it and adds the package's partitions. A
+/// partition of either slot left in another group (fastbootd's
+/// create-logical-partition puts them in "default") survives, and adding
+/// the package's partition of the same name fails as a duplicate: error 7.
+/// So an install regroups both slots. Only the group index changes, so where every partition lies
 /// stays as it was; a copy that does not read whole is left alone.
 pub fn regroup(super_dev: &Path, suffix: &str) -> Result<Vec<String>> {
     use std::fs::OpenOptions;
