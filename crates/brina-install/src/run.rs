@@ -811,12 +811,23 @@ fn signer_only(update: &Update) -> bool {
 /// root when /data is not mounted, and where Android keeps it when it is.
 const INTENT_DIR: &str = "/cache/recovery";
 
+/// Make [`INTENT_DIR`], following /cache where it is a link to a folder
+/// not there yet, as /data/cache is with /data not mounted.
+fn intent_dir() -> io::Result<()> {
+    let dir = Path::new(INTENT_DIR);
+    let (Some(parent), Some(name)) = (dir.parent(), dir.file_name()) else { return fs::create_dir_all(dir) };
+    match fs::read_link(parent) {
+        Ok(target) => fs::create_dir_all(parent.parent().unwrap_or(Path::new("/")).join(target).join(name)),
+        Err(_) => fs::create_dir_all(dir),
+    }
+}
+
 /// Run update_engine on the package, telling the screen how far it is,
 /// and give its exit code.
 fn apply<S>(ctx: &Context, mount: &Mount<S>, update: &Update) -> Result<i32> {
     let (status_read, status_write) = pipe()?;
     let status_fd = status_write.as_raw_fd();
-    fs::create_dir_all(INTENT_DIR).with_context(|| format!("make {INTENT_DIR}"))?;
+    intent_dir().with_context(|| format!("make {INTENT_DIR}"))?;
     let mut command = std::process::Command::new(ota::PROGRAM);
     command
         .args(ota::arguments(fuse::PACKAGE, update, status_fd))
