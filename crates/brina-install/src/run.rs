@@ -597,7 +597,11 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
         brina_block::mount::umount(metadata)?;
     }
     regroup_slots(&[slot.suffix(), slot.other().suffix()]);
+    let shown = signer_first(update);
     let code = apply(ctx, mount, update);
+    if shown && let Err(e) = brina_block::mount::umount(Path::new(signature::CERTIFICATES)) {
+        let _ = kmsg(&format!("install: the certificates in signing order stay shown: {e:#}"));
+    }
     if let Err(e) = remount_metadata() {
         let _ = kmsg(&format!("install: /metadata not mounted again: {e:#}"));
     }
@@ -764,6 +768,39 @@ fn battery() -> Result<Option<Refusal>> {
 enum Line {
     Status(Status),
     Log(Log),
+}
+
+/// Where the certificates go, with the payload's signer first, to be shown
+/// over the ramdisk's while update_engine runs.
+const SIGNER_FIRST: &str = "/brina/run/otacerts.zip";
+
+/// Show update_engine the phone's certificates with the one that signed
+/// the payload first (see [`signature::signer_first`]), and say whether
+/// they are shown. When that cannot be done, update_engine reads them as
+/// they are and says what it finds.
+fn signer_first(update: &Update) -> bool {
+    let shown = || -> Result<bool> {
+        let zip = fs::read(signature::CERTIFICATES).with_context(|| format!("read {}", signature::CERTIFICATES))?;
+        let package = File::open(fuse::PACKAGE).context("open the package")?;
+        let Some(ordered) = signature::signer_first(&zip, BufReader::new(package), update.payload_offset)? else {
+            return Ok(false);
+        };
+        fs::write(SIGNER_FIRST, ordered).with_context(|| format!("write {SIGNER_FIRST}"))?;
+        brina_block::mount::bind(Path::new(SIGNER_FIRST), Path::new(signature::CERTIFICATES))?;
+        Ok(true)
+    };
+    match shown() {
+        Ok(shown) => {
+            if shown {
+                let _ = kmsg("install: the payload's signer goes first among the certificates");
+            }
+            shown
+        }
+        Err(e) => {
+            let _ = kmsg(&format!("install: the payload's signer not put first: {e:#}"));
+            false
+        }
+    }
 }
 
 /// Run update_engine on the package, telling the screen how far it is,

@@ -197,6 +197,162 @@ pub fn verify<R: Read + Seek>(mut file: R, size: u64, keys: &[Key], mut read: im
     Ok(if keys.iter().any(made_with) { Verdict::Signed } else { Verdict::Unverified })
 }
 
+/// The most of an update payload's head, its header, manifest and
+/// metadata signature, that is read to find its signer.
+const PAYLOAD_HEAD_LIMIT: u64 = 64 << 20;
+
+/// The certificates' zip `zip` with the certificate of the key that signed
+/// the update payload at `offset` in `file` moved to the front; none when
+/// no certificate in it signed the payload's metadata, or it is first
+/// already.
+///
+/// update_engine checks the payload's signatures with each key of the zip
+/// in turn, but gives up on the first RSA key whose result is not the hash
+/// rather than going on to the next: with the phone's key ahead of a ROM's
+/// own, it took the ROM's metadata, then failed the payload at its end.
+/// The payload is signed with the key that signed its metadata.
+pub fn signer_first<R: Read + Seek>(zip: &[u8], mut file: R, offset: u64) -> Result<Option<Vec<u8>>> {
+    let (hash, signatures) = metadata_signatures(&mut file, offset)?;
+    let mut entries = Vec::new();
+    let mut certificates = ZipArchive::new(std::io::Cursor::new(zip)).context("read the certificates' zip")?;
+    for i in 0..certificates.len() {
+        let mut entry = certificates.by_index(i).context("open an entry of the certificates' zip")?;
+        let name = entry.name().to_string();
+        let mut data = Vec::new();
+        entry.read_to_end(&mut data).with_context(|| format!("read {name}"))?;
+        entries.push((name, data));
+    }
+    let signed = |pem: &[u8]| key(pem).is_ok_and(|k| signatures.iter().any(|sig| signs_hash(&k, &hash, sig)));
+    let Some(at) = entries.iter().position(|(name, pem)| name.ends_with(".x509.pem") && signed(pem)) else {
+        return Ok(None);
+    };
+    if entries[..at].iter().all(|(name, _)| !name.ends_with(".x509.pem")) {
+        return Ok(None);
+    }
+    let first = entries.remove(at);
+    entries.insert(0, first);
+    let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, data) in &entries {
+        out.start_file(name.as_str(), stored).with_context(|| format!("write {name}"))?;
+        std::io::Write::write_all(&mut out, data).with_context(|| format!("write {name}"))?;
+    }
+    Ok(Some(out.finish().context("write the certificates' zip")?.into_inner()))
+}
+
+/// Whether `signature` is `key`'s of the SHA-256 digest `hash`, as
+/// update_engine signs payloads whatever digest the key's certificate was
+/// signed with.
+fn signs_hash(key: &Key, hash: &[u8], signature: &[u8]) -> bool {
+    match &key.public {
+        Public::Rsa(rsa) => rsa.verify(Pkcs1v15Sign::new::<Sha256>(), hash, signature).is_ok(),
+        Public::Ec(ec) => p256::ecdsa::Signature::from_der(signature).is_ok_and(|s| ec.verify_prehash(hash, &s).is_ok()),
+    }
+}
+
+/// The SHA-256 digest of the payload's metadata at `offset` in `file`, its
+/// header and manifest, and the signatures of it that follow.
+fn metadata_signatures<R: Read + Seek>(file: &mut R, offset: u64) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
+    // "CrAU", the format's version, the manifest's size and, from version
+    // 2, the metadata signature's, all big-endian.
+    let mut header = [0u8; 24];
+    file.seek(SeekFrom::Start(offset)).context("seek to the payload")?;
+    file.read_exact(&mut header).context("read the payload's header")?;
+    ensure!(&header[..4] == b"CrAU", "the payload does not start as one");
+    let version = u64::from_be_bytes(header[4..12].try_into().expect("eight bytes"));
+    ensure!(version == 2, "a payload of version {version} carries no metadata signature");
+    let manifest = u64::from_be_bytes(header[12..20].try_into().expect("eight bytes"));
+    let signature = u64::from(u32::from_be_bytes(header[20..24].try_into().expect("four bytes")));
+    ensure!(manifest + signature <= PAYLOAD_HEAD_LIMIT, "the payload's manifest is {manifest} bytes, too large to read");
+    let mut head = vec![0u8; (manifest + signature) as usize];
+    file.read_exact(&mut head).context("read the payload's manifest and metadata signature")?;
+    let mut sha = Sha256::new();
+    sha.update(header);
+    sha.update(&head[..manifest as usize]);
+    Ok((sha.finalize().to_vec(), signatures_of(&head[manifest as usize..])?))
+}
+
+/// The signatures in a payload's `Signatures` message: field 1, repeated,
+/// each a `Signature` whose field 2 is the signature, padded to field 3's
+/// length when that is given.
+fn signatures_of(message: &[u8]) -> Result<Vec<Vec<u8>>> {
+    let mut out = Vec::new();
+    for (field, value) in fields(message)? {
+        if field != 1 {
+            continue;
+        }
+        let Value::Bytes(signature) = value else { bail!("a payload signature is not a message") };
+        let (mut data, mut unpadded) = (None, None);
+        for (field, value) in fields(signature)? {
+            match (field, value) {
+                (2, Value::Bytes(d)) => data = Some(d),
+                (3, Value::Fixed32(n)) => unpadded = Some(n as usize),
+                _ => {}
+            }
+        }
+        if let Some(data) = data {
+            out.push(data[..unpadded.unwrap_or(data.len()).min(data.len())].to_vec());
+        }
+    }
+    Ok(out)
+}
+
+/// A protocol buffer field's value, of the wire types a payload's
+/// signatures use.
+enum Value<'a> {
+    Varint,
+    Fixed64,
+    Bytes(&'a [u8]),
+    Fixed32(u32),
+}
+
+/// The fields of the protocol buffer message `m`, in order.
+fn fields(mut m: &[u8]) -> Result<Vec<(u64, Value<'_>)>> {
+    fn varint(m: &mut &[u8]) -> Result<u64> {
+        let mut n = 0u64;
+        for shift in (0..64).step_by(7) {
+            let (&b, rest) = m.split_first().context("a number runs past the message's end")?;
+            *m = rest;
+            n |= u64::from(b & 0x7f) << shift;
+            if b & 0x80 == 0 {
+                return Ok(n);
+            }
+        }
+        bail!("a number is longer than ten bytes")
+    }
+    let mut out = Vec::new();
+    while !m.is_empty() {
+        let tag = varint(&mut m)?;
+        let take = |m: &mut &[u8], n: usize| -> Result<Vec<u8>> {
+            ensure!(m.len() >= n, "a field runs past the message's end");
+            let (v, rest) = m.split_at(n);
+            *m = rest;
+            Ok(v.to_vec())
+        };
+        let value = match tag & 7 {
+            0 => {
+                varint(&mut m)?;
+                Value::Varint
+            }
+            1 => {
+                take(&mut m, 8)?;
+                Value::Fixed64
+            }
+            2 => {
+                let n = usize::try_from(varint(&mut m)?).context("a field's length")?;
+                ensure!(m.len() >= n, "a field runs past the message's end");
+                let (v, rest) = m.split_at(n);
+                m = rest;
+                Value::Bytes(v)
+            }
+            5 => Value::Fixed32(u32::from_le_bytes(take(&mut m, 4)?.try_into().expect("four bytes"))),
+            other => bail!("a field of the wire type {other} is not read"),
+        };
+        out.push((tag >> 3, value));
+    }
+    Ok(out)
+}
+
 /// The signature in a PKCS#7 signed-data block, its first signer's; none
 /// if the block is not one.
 fn signature(block: &[u8]) -> Option<Vec<u8>> {
@@ -254,6 +410,56 @@ mod tests {
     fn comment_start(package: &[u8]) -> usize {
         let n = package.len();
         n - usize::from(u16::from_le_bytes([package[n - 2], package[n - 1]]))
+    }
+
+    /// A payload of version 2 whose metadata is signed, as update_engine
+    /// signs it, with the key of this certificate, at 7 bytes into a file.
+    const PAYLOAD: &[u8] = include_bytes!("../tests/signature/payload.bin");
+    const PAYLOAD_KEY: &str = include_str!("../tests/signature/payload-key.crt");
+
+    fn names(zip: &[u8]) -> Vec<String> {
+        let mut zip = ZipArchive::new(Cursor::new(zip)).unwrap();
+        (0..zip.len()).map(|i| zip.by_index(i).unwrap().name().to_string()).collect()
+    }
+
+    fn reordered(entries: &[(&str, &str)]) -> Option<Vec<String>> {
+        let file = [b"leading".as_slice(), PAYLOAD].concat();
+        signer_first(&certificates(entries), Cursor::new(file), 7).unwrap().map(|zip| names(&zip))
+    }
+
+    #[test]
+    fn the_payloads_signer_goes_ahead_of_the_phones_key() {
+        let ordered = reordered(&[("local_OTA.x509.pem", SHA1), ("notes.txt", "kept"), ("rom.x509.pem", PAYLOAD_KEY)]);
+        assert_eq!(ordered.unwrap(), ["rom.x509.pem", "local_OTA.x509.pem", "notes.txt"]);
+    }
+
+    #[test]
+    fn certificates_already_in_order_or_without_the_signer_stay_as_they_are() {
+        assert_eq!(reordered(&[("rom.x509.pem", PAYLOAD_KEY), ("local_OTA.x509.pem", SHA1)]), None);
+        assert_eq!(reordered(&[("notes.txt", "kept"), ("rom.x509.pem", PAYLOAD_KEY), ("ec.x509.pem", EC)]), None);
+        assert_eq!(reordered(&[("local_OTA.x509.pem", SHA1), ("testkey.x509.pem", TESTKEY)]), None);
+    }
+
+    #[test]
+    fn a_payload_with_its_metadata_changed_is_signed_by_no_key() {
+        let mut changed = PAYLOAD.to_vec();
+        changed[30] ^= 1;
+        let zip = certificates(&[("local_OTA.x509.pem", SHA1), ("rom.x509.pem", PAYLOAD_KEY)]);
+        assert_eq!(signer_first(&zip, Cursor::new(changed), 0).unwrap(), None);
+        assert!(signer_first(&zip, Cursor::new(b"PK\x03\x04 not a payload at all".to_vec()), 0).is_err());
+    }
+
+    /// The certificates in BRINA_OTACERTS put in order for the update
+    /// package BRINA_PACKAGE, as on the phone.
+    #[test]
+    #[ignore = "needs a package and certificates named in the environment"]
+    fn a_real_package() {
+        let zip = std::fs::read(std::env::var("BRINA_OTACERTS").unwrap()).unwrap();
+        let path = std::env::var("BRINA_PACKAGE").unwrap();
+        let Package::Update(update) = package::identify(std::fs::File::open(&path).unwrap()).unwrap() else { panic!("not an update") };
+        let file = std::io::BufReader::new(std::fs::File::open(&path).unwrap());
+        let ordered = signer_first(&zip, file, update.payload_offset).unwrap();
+        println!("before {:?}, after {:?}", names(&zip), ordered.as_deref().map(names));
     }
 
     #[test]
