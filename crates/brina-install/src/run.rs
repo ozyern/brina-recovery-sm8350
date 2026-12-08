@@ -802,25 +802,24 @@ fn signer_only(update: &Update) -> bool {
     }
 }
 
-/// The folder update_engine runs in. OPLUS's boot control, setting the
-/// slot that starts next once a package is written, opens
-/// cache/recovery/intent from the folder it runs in and then closes the
-/// file whether or not it opened, which ends update_engine at its last
-/// step where that folder is missing, as /cache is with /data not
-/// mounted. Here it is always there.
-const ENGINE_DIR: &str = "/brina/run/engine";
+/// Where OPLUS's boot control writes its intent file. Setting the slot
+/// that starts next once a package is written, it opens
+/// /cache/recovery/intent and then closes the file whether or not it
+/// opened, which ends update_engine at its last step where the folder is
+/// missing: /cache is /data/cache, and with /data not mounted, that is
+/// nowhere. Made before update_engine starts, it is in the recovery's own
+/// root when /data is not mounted, and where Android keeps it when it is.
+const INTENT_DIR: &str = "/cache/recovery";
 
 /// Run update_engine on the package, telling the screen how far it is,
 /// and give its exit code.
 fn apply<S>(ctx: &Context, mount: &Mount<S>, update: &Update) -> Result<i32> {
     let (status_read, status_write) = pipe()?;
     let status_fd = status_write.as_raw_fd();
-    let intent = Path::new(ENGINE_DIR).join("cache/recovery");
-    fs::create_dir_all(&intent).with_context(|| format!("make {}", intent.display()))?;
+    fs::create_dir_all(INTENT_DIR).with_context(|| format!("make {INTENT_DIR}"))?;
     let mut command = std::process::Command::new(ota::PROGRAM);
     command
         .args(ota::arguments(fuse::PACKAGE, update, status_fd))
-        .current_dir(ENGINE_DIR)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
