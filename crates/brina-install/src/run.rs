@@ -597,10 +597,10 @@ fn update_system<S>(ctx: &mut Context, mount: &Mount<S>, update: &Update) -> Res
         brina_block::mount::umount(metadata)?;
     }
     regroup_slots(&[slot.suffix(), slot.other().suffix()]);
-    let shown = signer_first(update);
+    let shown = signer_only(update);
     let code = apply(ctx, mount, update);
     if shown && let Err(e) = brina_block::mount::umount(Path::new(signature::CERTIFICATES)) {
-        let _ = kmsg(&format!("install: the certificates in signing order stay shown: {e:#}"));
+        let _ = kmsg(&format!("install: the payload's signer stays shown alone: {e:#}"));
     }
     if let Err(e) = remount_metadata() {
         let _ = kmsg(&format!("install: /metadata not mounted again: {e:#}"));
@@ -770,34 +770,33 @@ enum Line {
     Log(Log),
 }
 
-/// Where the certificates go, with the payload's signer first, to be shown
-/// over the ramdisk's while update_engine runs.
-const SIGNER_FIRST: &str = "/brina/run/otacerts.zip";
+/// Where the payload's signer's certificate goes, alone, to be shown over
+/// the ramdisk's certificates while update_engine runs.
+const SIGNER_ONLY: &str = "/brina/run/otacerts.zip";
 
-/// Show update_engine the phone's certificates with the one that signed
-/// the payload first (see [`signature::signer_first`]), and say whether
-/// they are shown. When that cannot be done, update_engine reads them as
+/// Show update_engine only the certificate of the phone's that signed the
+/// payload (see [`signature::signer_only`]), and say whether it is shown. When that cannot be done, update_engine reads them as
 /// they are and says what it finds.
-fn signer_first(update: &Update) -> bool {
+fn signer_only(update: &Update) -> bool {
     let shown = || -> Result<bool> {
         let zip = fs::read(signature::CERTIFICATES).with_context(|| format!("read {}", signature::CERTIFICATES))?;
         let package = File::open(fuse::PACKAGE).context("open the package")?;
-        let Some(ordered) = signature::signer_first(&zip, BufReader::new(package), update.payload_offset)? else {
+        let Some(alone) = signature::signer_only(&zip, BufReader::new(package), update.payload_offset)? else {
             return Ok(false);
         };
-        fs::write(SIGNER_FIRST, ordered).with_context(|| format!("write {SIGNER_FIRST}"))?;
-        brina_block::mount::bind(Path::new(SIGNER_FIRST), Path::new(signature::CERTIFICATES))?;
+        fs::write(SIGNER_ONLY, alone).with_context(|| format!("write {SIGNER_ONLY}"))?;
+        brina_block::mount::bind(Path::new(SIGNER_ONLY), Path::new(signature::CERTIFICATES))?;
         Ok(true)
     };
     match shown() {
         Ok(shown) => {
             if shown {
-                let _ = kmsg("install: the payload's signer goes first among the certificates");
+                let _ = kmsg("install: update_engine is shown the payload's signer alone");
             }
             shown
         }
         Err(e) => {
-            let _ = kmsg(&format!("install: the payload's signer not put first: {e:#}"));
+            let _ = kmsg(&format!("install: the payload's signer not shown alone: {e:#}"));
             false
         }
     }

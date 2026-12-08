@@ -201,42 +201,42 @@ pub fn verify<R: Read + Seek>(mut file: R, size: u64, keys: &[Key], mut read: im
 /// metadata signature, that is read to find its signer.
 const PAYLOAD_HEAD_LIMIT: u64 = 64 << 20;
 
-/// The certificates' zip `zip` with the certificate of the key that signed
-/// the update payload at `offset` in `file` moved to the front; none when
-/// no certificate in it signed the payload's metadata, or it is first
-/// already.
+/// The certificates' zip `zip` cut down to the certificate of the key that
+/// signed the update payload at `offset` in `file`; none when no
+/// certificate in it signed the payload's metadata, or it holds no other.
 ///
 /// update_engine checks the payload's signatures with each key of the zip
-/// in turn, but gives up on the first RSA key whose result is not the hash
-/// rather than going on to the next: with the phone's key ahead of a ROM's
-/// own, it took the ROM's metadata, then failed the payload at its end.
-/// The payload is signed with the key that signed its metadata.
-pub fn signer_first<R: Read + Seek>(zip: &[u8], mut file: R, offset: u64) -> Result<Option<Vec<u8>>> {
+/// in turn, in the order its zip reader walks the entries rather than the
+/// order they are stored in, but gives up on the first RSA key whose
+/// result is not the hash rather than going on to the next: with the
+/// phone's key tried ahead of a ROM's own, it took the ROM's metadata,
+/// then failed the payload at its end. The payload is signed with the key
+/// that signed its metadata, so that key alone is all it needs.
+pub fn signer_only<R: Read + Seek>(zip: &[u8], mut file: R, offset: u64) -> Result<Option<Vec<u8>>> {
     let (hash, signatures) = metadata_signatures(&mut file, offset)?;
-    let mut entries = Vec::new();
-    let mut certificates = ZipArchive::new(std::io::Cursor::new(zip)).context("read the certificates' zip")?;
-    for i in 0..certificates.len() {
-        let mut entry = certificates.by_index(i).context("open an entry of the certificates' zip")?;
+    let mut certificates = Vec::new();
+    let mut zip = ZipArchive::new(std::io::Cursor::new(zip)).context("read the certificates' zip")?;
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i).context("open an entry of the certificates' zip")?;
+        if !entry.name().ends_with(".x509.pem") {
+            continue;
+        }
         let name = entry.name().to_string();
-        let mut data = Vec::new();
-        entry.read_to_end(&mut data).with_context(|| format!("read {name}"))?;
-        entries.push((name, data));
+        let mut pem = Vec::new();
+        entry.read_to_end(&mut pem).with_context(|| format!("read {name}"))?;
+        certificates.push((name, pem));
     }
     let signed = |pem: &[u8]| key(pem).is_ok_and(|k| signatures.iter().any(|sig| signs_hash(&k, &hash, sig)));
-    let Some(at) = entries.iter().position(|(name, pem)| name.ends_with(".x509.pem") && signed(pem)) else {
+    let Some((name, pem)) = certificates.iter().find(|(_, pem)| signed(pem)) else {
         return Ok(None);
     };
-    if entries[..at].iter().all(|(name, _)| !name.ends_with(".x509.pem")) {
+    if certificates.len() == 1 {
         return Ok(None);
     }
-    let first = entries.remove(at);
-    entries.insert(0, first);
     let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    for (name, data) in &entries {
-        out.start_file(name.as_str(), stored).with_context(|| format!("write {name}"))?;
-        std::io::Write::write_all(&mut out, data).with_context(|| format!("write {name}"))?;
-    }
+    out.start_file(name.as_str(), stored).with_context(|| format!("write {name}"))?;
+    std::io::Write::write_all(&mut out, pem).with_context(|| format!("write {name}"))?;
     Ok(Some(out.finish().context("write the certificates' zip")?.into_inner()))
 }
 
@@ -422,22 +422,23 @@ mod tests {
         (0..zip.len()).map(|i| zip.by_index(i).unwrap().name().to_string()).collect()
     }
 
-    fn reordered(entries: &[(&str, &str)]) -> Option<Vec<String>> {
+    fn cut(entries: &[(&str, &str)]) -> Option<Vec<String>> {
         let file = [b"leading".as_slice(), PAYLOAD].concat();
-        signer_first(&certificates(entries), Cursor::new(file), 7).unwrap().map(|zip| names(&zip))
+        signer_only(&certificates(entries), Cursor::new(file), 7).unwrap().map(|zip| names(&zip))
     }
 
     #[test]
-    fn the_payloads_signer_goes_ahead_of_the_phones_key() {
-        let ordered = reordered(&[("local_OTA.x509.pem", SHA1), ("notes.txt", "kept"), ("rom.x509.pem", PAYLOAD_KEY)]);
-        assert_eq!(ordered.unwrap(), ["rom.x509.pem", "local_OTA.x509.pem", "notes.txt"]);
+    fn only_the_payloads_signer_is_left() {
+        let left = cut(&[("local_OTA.x509.pem", SHA1), ("notes.txt", "kept"), ("rom.x509.pem", PAYLOAD_KEY)]);
+        assert_eq!(left.unwrap(), ["rom.x509.pem"]);
+        let left = cut(&[("rom.x509.pem", PAYLOAD_KEY), ("local_OTA.x509.pem", SHA1)]);
+        assert_eq!(left.unwrap(), ["rom.x509.pem"], "first or not, the others go");
     }
 
     #[test]
-    fn certificates_already_in_order_or_without_the_signer_stay_as_they_are() {
-        assert_eq!(reordered(&[("rom.x509.pem", PAYLOAD_KEY), ("local_OTA.x509.pem", SHA1)]), None);
-        assert_eq!(reordered(&[("notes.txt", "kept"), ("rom.x509.pem", PAYLOAD_KEY), ("ec.x509.pem", EC)]), None);
-        assert_eq!(reordered(&[("local_OTA.x509.pem", SHA1), ("testkey.x509.pem", TESTKEY)]), None);
+    fn certificates_of_the_signer_alone_or_without_it_stay_as_they_are() {
+        assert_eq!(cut(&[("notes.txt", "kept"), ("rom.x509.pem", PAYLOAD_KEY)]), None);
+        assert_eq!(cut(&[("local_OTA.x509.pem", SHA1), ("testkey.x509.pem", TESTKEY)]), None);
     }
 
     #[test]
@@ -445,12 +446,12 @@ mod tests {
         let mut changed = PAYLOAD.to_vec();
         changed[30] ^= 1;
         let zip = certificates(&[("local_OTA.x509.pem", SHA1), ("rom.x509.pem", PAYLOAD_KEY)]);
-        assert_eq!(signer_first(&zip, Cursor::new(changed), 0).unwrap(), None);
-        assert!(signer_first(&zip, Cursor::new(b"PK\x03\x04 not a payload at all".to_vec()), 0).is_err());
+        assert_eq!(signer_only(&zip, Cursor::new(changed), 0).unwrap(), None);
+        assert!(signer_only(&zip, Cursor::new(b"PK\x03\x04 not a payload at all".to_vec()), 0).is_err());
     }
 
-    /// The certificates in BRINA_OTACERTS put in order for the update
-    /// package BRINA_PACKAGE, as on the phone.
+    /// The certificates in BRINA_OTACERTS cut down for the update package
+    /// BRINA_PACKAGE, as on the phone.
     #[test]
     #[ignore = "needs a package and certificates named in the environment"]
     fn a_real_package() {
@@ -458,8 +459,8 @@ mod tests {
         let path = std::env::var("BRINA_PACKAGE").unwrap();
         let Package::Update(update) = package::identify(std::fs::File::open(&path).unwrap()).unwrap() else { panic!("not an update") };
         let file = std::io::BufReader::new(std::fs::File::open(&path).unwrap());
-        let ordered = signer_first(&zip, file, update.payload_offset).unwrap();
-        println!("before {:?}, after {:?}", names(&zip), ordered.as_deref().map(names));
+        let left = signer_only(&zip, file, update.payload_offset).unwrap();
+        println!("before {:?}, after {:?}", names(&zip), left.as_deref().map(names));
     }
 
     #[test]
