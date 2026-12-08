@@ -802,14 +802,25 @@ fn signer_only(update: &Update) -> bool {
     }
 }
 
+/// The folder update_engine runs in. OPLUS's boot control, setting the
+/// slot that starts next once a package is written, opens
+/// cache/recovery/intent from the folder it runs in and then closes the
+/// file whether or not it opened, which ends update_engine at its last
+/// step where that folder is missing, as /cache is with /data not
+/// mounted. Here it is always there.
+const ENGINE_DIR: &str = "/brina/run/engine";
+
 /// Run update_engine on the package, telling the screen how far it is,
 /// and give its exit code.
 fn apply<S>(ctx: &Context, mount: &Mount<S>, update: &Update) -> Result<i32> {
     let (status_read, status_write) = pipe()?;
     let status_fd = status_write.as_raw_fd();
+    let intent = Path::new(ENGINE_DIR).join("cache/recovery");
+    fs::create_dir_all(&intent).with_context(|| format!("make {}", intent.display()))?;
     let mut command = std::process::Command::new(ota::PROGRAM);
     command
         .args(ota::arguments(fuse::PACKAGE, update, status_fd))
+        .current_dir(ENGINE_DIR)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
