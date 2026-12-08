@@ -34,6 +34,8 @@ pub mod ramdisk {
     pub const TASK_PROFILES: &str = "system/etc/task_profiles.json";
     /// The init rules that set up file transfer's USB function.
     pub const MTP_RC: &str = "system/etc/init/brina-mtp.rc";
+    /// The stock init rules a recovery ramdisk starts from.
+    pub const INIT_RC: &str = "system/etc/init/hw/init.rc";
 
     /// Whether the running root is Brina's recovery ramdisk.
     pub fn in_recovery() -> bool {

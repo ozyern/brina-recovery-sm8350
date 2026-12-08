@@ -184,6 +184,12 @@ fn main() -> Result<()> {
                 rd.add(paths::TASK_PROFILES, 0o644, TASK_PROFILES.to_vec())?;
             }
             rd.add(paths::MTP_RC, 0o644, MTP_RC.to_vec())?;
+            // A stock watchdog restarts the phone a few minutes into any
+            // recovery that does not report back to it, installs included.
+            if let Some(e) = rd.find(paths::INIT_RC) {
+                let rc = not_starting(&e.data, &WATCHDOGS);
+                rd.replace(paths::INIT_RC, rc)?;
+            }
             if !trust.is_empty() {
                 let mut certs = Vec::new();
                 for p in &trust {
@@ -348,6 +354,38 @@ fn trusting(zip: &[u8], certs: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
     Ok(out.finish().context("write otacerts.zip")?.into_inner())
 }
 
+/// The stock recovery services Brina's ramdisk keeps from starting.
+/// OPLUS's phoenix_recovery restarts the phone 300 seconds after recovery
+/// starts unless the stock recovery sends it a command, which Brina does
+/// not. Each stays defined, so a rule that names it still parses; a
+/// critical service left out of the ramdisk instead would send the phone
+/// to the bootloader when it failed to start.
+const WATCHDOGS: [&str; 1] = ["phoenix_recovery"];
+
+/// Init rules that never start any of `services`: each is marked
+/// disabled, since a service that names no class is in "default", which
+/// `class_start default` starts, and the `start` lines that would start
+/// it anyway are left out.
+fn not_starting(rc: &[u8], services: &[&str]) -> Vec<u8> {
+    let named = |w: &[u8]| services.iter().any(|s| s.as_bytes() == w);
+    let mut out = Vec::with_capacity(rc.len());
+    for line in rc.split_inclusive(|b| *b == b'\n') {
+        let words: Vec<&[u8]> = line.split(|b| b.is_ascii_whitespace()).filter(|w| !w.is_empty()).collect();
+        match words.as_slice() {
+            [start, name] if *start == b"start" && named(name) => {}
+            [service, name, ..] if *service == b"service" && named(name) => {
+                out.extend_from_slice(line);
+                if !line.ends_with(b"\n") {
+                    out.push(b'\n');
+                }
+                out.extend_from_slice(b"    disabled\n");
+            }
+            _ => out.extend_from_slice(line),
+        }
+    }
+    out
+}
+
 /// A property file without the lines that set any of `names`.
 fn without(props: &[u8], names: &[&str]) -> Vec<u8> {
     let mut out = Vec::with_capacity(props.len());
@@ -409,6 +447,21 @@ ro.vendor.build.security_patch=2026-10-01\nro.vendor.build.security_patch_level=
         assert!(text.contains("ro.build.version.release_or_codename=13"), "a longer name is left alone");
         assert!(text.contains("ro.vendor.build.security_patch_level=1"), "a longer name is left alone");
         assert!(text.contains("ro.build.id=TQ") && text.contains("ro.product.name=ishtar"));
+    }
+
+    #[test]
+    fn the_watchdog_is_defined_but_never_started() {
+        let rc = b"on init\n    setprop sys.usb.configfs 1\n    #ifdef OPLUS_FEATURE_PHOENIX_RECOVERY\n    start phoenix_recovery\n    #endif\n\n\
+service phoenix_recovery /system/bin/phoenix_recovery\n    critical\n\non boot\n    start phoenix_recovery_helper\n    start adbd\n";
+        let text = String::from_utf8(not_starting(rc, &WATCHDOGS)).expect("init rules are text");
+        assert!(!text.contains("start phoenix_recovery\n"));
+        assert!(
+            text.contains("service phoenix_recovery /system/bin/phoenix_recovery\n    disabled\n    critical\n"),
+            "the service stays defined, out of class_start's reach"
+        );
+        assert_eq!(text.matches("disabled").count(), 1, "no other service is disabled");
+        assert!(text.contains("start phoenix_recovery_helper\n") && text.contains("start adbd\n"), "other services still start");
+        assert!(text.contains("setprop sys.usb.configfs 1\n    #ifdef"));
     }
 
     #[test]
