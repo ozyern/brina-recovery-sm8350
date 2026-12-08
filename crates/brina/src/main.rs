@@ -542,31 +542,15 @@ fn load_modules(cfg: &DeviceConfig, names: &[String]) -> Result<Vec<PathBuf>> {
     brina_modules::load(&dirs, names)
 }
 
-/// Start the recovery's own logd where it needs libraries of the installed
-/// system, make the phone's firmware reachable to its drivers, mount the
-/// partitions its own programs and drivers use where it mounts them, load
-/// the configured kernel modules, hand the files the phone's init hands
-/// over as it boots to their accounts, and start the phone's own programs,
-/// read from the partitions just mounted: on the 13 Ultra, the touchscreen
-/// driver and the touch processing. Of the programs the configuration
-/// names, only those this phone's build of the hardware runs are started.
-/// The programs that use the phone's keys come after them, as `found`
-/// among the phone's partitions: where what the partitions say could not
-/// be made out, the phone's devices are up before that is said.
+/// Bring up what the phone's hardware needs whether or not the installed
+/// system's partitions can be read: the device nodes, the firmware and the
+/// processors the battery, charger and USB port read through. A system
+/// left half written by an install still has its charge read, and an
+/// install needs that to start.
 #[cfg(target_os = "android")]
-fn bring_up(cfg: &DeviceConfig, slot: brina_vab::Slot, found: Result<keys::Found>) -> Result<()> {
+fn bring_up_hardware(cfg: &DeviceConfig) -> Result<()> {
     let nodes = brina_sys::ueventd::apply()?;
     brina_sys::kmsg(&format!("{nodes} device nodes given the owner their phone describes"))?;
-    let props = brina_info::installed_props(slot)?;
-    adopt_installed_version(&props)?;
-    // Without logd the phone's own programs still run, and only what they
-    // log is lost, so why it did not start goes to the kernel log.
-    if let Some(logd) = &cfg.logd
-        && let Err(e) = start_logd(logd)
-    {
-        brina_sys::kmsg(&format!("logd not started: {e:#}"))?;
-    }
-    let services: Vec<Started> = cfg.services.iter().filter(|s| s.runs_on(&props)).cloned().map(Started::from).collect();
     // The drivers ask for their firmware by name, and the kernel looks only
     // in folders of its own unless told to pass on what it does not find
     // there to ueventd, which looks in the recovery's firmware folders.
@@ -586,6 +570,33 @@ fn bring_up(cfg: &DeviceConfig, slot: brina_vab::Slot, found: Result<keys::Found
             }
         }
     }
+    Ok(())
+}
+
+/// Start the recovery's own logd where it needs libraries of the installed
+/// system, make the phone's firmware reachable to its drivers, mount the
+/// partitions its own programs and drivers use where it mounts them, load
+/// the configured kernel modules, hand the files the phone's init hands
+/// over as it boots to their accounts, and start the phone's own programs,
+/// read from the partitions just mounted: on the 13 Ultra, the touchscreen
+/// driver and the touch processing. Of the programs the configuration
+/// names, only those this phone's build of the hardware runs are started.
+/// The programs that use the phone's keys come after them, as `found`
+/// among the phone's partitions: where what the partitions say could not
+/// be made out, the phone's devices are up before that is said.
+#[cfg(target_os = "android")]
+fn bring_up(cfg: &DeviceConfig, slot: brina_vab::Slot, found: Result<keys::Found>) -> Result<()> {
+    bring_up_hardware(cfg)?;
+    let props = brina_info::installed_props(slot)?;
+    adopt_installed_version(&props)?;
+    // Without logd the phone's own programs still run, and only what they
+    // log is lost, so why it did not start goes to the kernel log.
+    if let Some(logd) = &cfg.logd
+        && let Err(e) = start_logd(logd)
+    {
+        brina_sys::kmsg(&format!("logd not started: {e:#}"))?;
+    }
+    let services: Vec<Started> = cfg.services.iter().filter(|s| s.runs_on(&props)).cloned().map(Started::from).collect();
     for name in &cfg.partitions.mounted {
         let at = brina_block::fstab::mount(name)?;
         brina_sys::kmsg(&format!("{name} is mounted on {}", at.display()))?;
@@ -914,6 +925,9 @@ fn prepare(cfg: &DeviceConfig, slot: brina_vab::Slot) -> Result<Vec<brina_config
         }
         Err(e) => {
             brina_sys::kmsg(&format!("partitions not mounted: {e:#}"))?;
+            if let Err(e) = bring_up_hardware(cfg) {
+                brina_sys::kmsg(&format!("devices not brought up: {e:#}"))?;
+            }
             Ok(Vec::new())
         }
     }

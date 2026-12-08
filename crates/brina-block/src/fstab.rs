@@ -8,6 +8,11 @@ use std::path::{Path, PathBuf};
 // The OnePlus 9 / 9 Pro name theirs after androidboot.fstab_suffix=default.
 pub const FILES: [&str; 4] = ["/vendor/etc/fstab.qcom", "/odm/etc/fstab.qcom", "/vendor/etc/fstab.default", "/odm/etc/fstab.default"];
 
+/// Where the boot image keeps its copy of the table, for init's first
+/// stage: read when the phone's partitions cannot be, as when an install
+/// stopped partway has left the installed system unreadable.
+pub const RAMDISK_FILES: [&str; 2] = ["/first_stage_ramdisk/fstab.qcom", "/first_stage_ramdisk/fstab.default"];
+
 /// One filesystem the phone knows about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
@@ -52,18 +57,32 @@ pub fn entries(text: &str) -> Vec<Entry> {
     out
 }
 
-/// Every entry of the phone's own table, read from wherever the table is.
+/// Every entry of the phone's own table, read from wherever the table is:
+/// its partitions, or the boot image's copy when none of them has one.
 fn table() -> Result<Vec<Entry>> {
     let mut out = Vec::new();
+    let mut found = false;
     for file in FILES {
-        let text = match std::fs::read_to_string(file) {
-            Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(e).with_context(|| format!("read {file}")),
-        };
-        out.extend(entries(&text));
+        found |= read_into(file, &mut out)?;
+    }
+    if !found {
+        for file in RAMDISK_FILES {
+            read_into(file, &mut out)?;
+        }
     }
     Ok(out)
+}
+
+/// Add the entries of the table `file` to `out`, and say whether it is there.
+fn read_into(file: &str, out: &mut Vec<Entry>) -> Result<bool> {
+    match std::fs::read_to_string(file) {
+        Ok(text) => {
+            out.extend(entries(&text));
+            Ok(true)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e).with_context(|| format!("read {file}")),
+    }
 }
 
 /// What the phone's own table says about `mount_point`.
